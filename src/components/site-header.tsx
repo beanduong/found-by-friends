@@ -12,11 +12,11 @@ export function SiteHeader() {
           <p className="text-xs text-muted-foreground">Pinterest content studio</p>
         </Link>
         <nav aria-label="Hauptnavigation" className="flex items-center gap-2">
-          <Link className={cn(buttonVariants({ variant: "ghost", size: "sm" }))} href="/generate">
-            Generieren
+          <Link className={cn(buttonVariants({ variant: "ghost", size: "sm" }))} href="/">
+            Blog
           </Link>
-          <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href="/">
-            Mein Space
+          <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href="/admin">
+            Admin
           </Link>
         </nav>
       </div>

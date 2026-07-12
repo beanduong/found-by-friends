@@ -1,0 +1,14 @@
+alter table public.products add column headline text;
+alter table public.products add column description text;
+alter table public.products add column image_path text;
+alter table public.products add column position integer not null default 0;
+update public.products set headline = name, description = optional_information where headline is null;
+alter table public.products alter column headline set not null;
+alter table public.products alter column description set not null;
+alter table public.pins add column destination_path text;
+update public.pins p set destination_path = '/campaigns/' || c.slug from public.campaigns c where c.id = p.campaign_id;
+update public.pins set destination_path = '/' where destination_path is null;
+alter table public.pins alter column destination_path set not null;
+alter table public.pins drop column affiliate_link;
+drop table public.section_products;
+drop table public.campaign_sections;

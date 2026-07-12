@@ -3,15 +3,20 @@ export type SavedPin = {
   imageUrl: string
   title: string
   description: string
-  affiliateLink: string
+  destinationUrl: string
   createdAt: string
+  campaignId?: string
+  productId?: string
+  productType?: string
 }
 
 export async function savePin(input: {
   imageDataUrl: string
   title: string
   description: string
-  affiliateLink: string
+  campaignId: string
+  productId?: string
+  productType?: string
 }) {
   const response = await fetch("/api/pins", {
     method: "POST",

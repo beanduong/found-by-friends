@@ -1,140 +1,76 @@
 import "server-only"
 
-import { randomUUID } from "node:crypto"
-import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises"
-import path from "node:path"
+import { getSupabase } from "@/lib/supabase"
 
-export type StoredPin = {
-  id: string
-  imageUrl: string
-  title: string
-  description: string
-  affiliateLink: string
-  createdAt: string
-}
+export type StoredPin = { id: string; imageUrl: string; title: string; description: string; destinationUrl: string; createdAt: string; campaignId?: string; productId?: string; productType?: string }
+type PinRow = { id: string; image_path: string; title: string; description: string; destination_path: string; created_at: string; campaign_id: string | null; product_id: string | null; product_type: string | null }
+const PREFIX = "data:image/jpeg;base64,"
 
-type PinRecord = Omit<StoredPin, "imageUrl"> & {
-  imageFilename: string
-}
-
-const PIN_DIRECTORY = path.join(process.cwd(), "data", "pins")
-const PIN_ID_PATTERN = /^[0-9a-f-]{36}$/i
-const JPEG_DATA_URL_PREFIX = "data:image/jpeg;base64,"
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024
-
-async function ensurePinDirectory() {
-  await mkdir(PIN_DIRECTORY, { recursive: true })
-}
-
-function isPinRecord(value: unknown): value is PinRecord {
-  if (typeof value !== "object" || value === null) return false
-
-  return (
-    "id" in value &&
-    "imageFilename" in value &&
-    "title" in value &&
-    "description" in value &&
-    "affiliateLink" in value &&
-    "createdAt" in value &&
-    typeof value.id === "string" &&
-    PIN_ID_PATTERN.test(value.id) &&
-    typeof value.imageFilename === "string" &&
-    value.imageFilename === `${value.id}.jpg` &&
-    typeof value.title === "string" &&
-    typeof value.description === "string" &&
-    typeof value.affiliateLink === "string" &&
-    typeof value.createdAt === "string" &&
-    !Number.isNaN(Date.parse(value.createdAt))
-  )
-}
-
-function toStoredPin(record: PinRecord): StoredPin {
-  return {
-    id: record.id,
-    imageUrl: `/api/pins?image=${record.id}`,
-    title: record.title,
-    description: record.description,
-    affiliateLink: record.affiliateLink,
-    createdAt: record.createdAt,
-  }
+function mapPin(row: PinRow): StoredPin {
+  const { data } = getSupabase().storage.from("pin-images").getPublicUrl(row.image_path)
+  return { id: row.id, imageUrl: data.publicUrl, title: row.title, description: row.description, destinationUrl: row.destination_path, createdAt: row.created_at, campaignId: row.campaign_id ?? undefined, productId: row.product_id ?? undefined, productType: row.product_type ?? undefined }
 }
 
 export async function listStoredPins() {
-  await ensurePinDirectory()
-  const filenames = await readdir(PIN_DIRECTORY)
-  const records = await Promise.all(
-    filenames
-      .filter((filename) => filename.endsWith(".json"))
-      .map(async (filename) => {
-        try {
-          const value = JSON.parse(await readFile(path.join(PIN_DIRECTORY, filename), "utf8"))
-          return isPinRecord(value) ? value : null
-        } catch {
-          return null
-        }
-      })
-  )
-
-  return records
-    .filter((record): record is PinRecord => record !== null)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map(toStoredPin)
+  const { data, error } = await getSupabase().from("pins").select("*").order("created_at", { ascending: false })
+  if (error) throw error
+  return (data as PinRow[]).map(mapPin)
 }
 
-export async function createStoredPin(input: {
-  imageDataUrl: string
-  title: string
-  description: string
-  affiliateLink: string
-}) {
-  if (!input.imageDataUrl.startsWith(JPEG_DATA_URL_PREFIX)) {
-    throw new Error("Das ausgewählte Bild ist kein unterstütztes JPEG.")
+export async function listCampaignPins(campaignId: string) {
+  const { data, error } = await getSupabase().from("pins").select("*").eq("campaign_id", campaignId).order("created_at")
+  if (error) throw error
+  return (data as PinRow[]).map(mapPin)
+}
+
+export async function createStoredPin(input: { imageDataUrl: string; title: string; description: string; campaignId: string; productId?: string; productType?: string }) {
+  if (!input.imageDataUrl.startsWith(PREFIX)) throw new Error("Das ausgewählte Bild ist kein unterstütztes JPEG.")
+  const image = Buffer.from(input.imageDataUrl.slice(PREFIX.length), "base64")
+  if (!image.length || image.length > 15 * 1024 * 1024) throw new Error("Das ausgewählte Bild ist leer oder zu groß.")
+  const supabase = getSupabase()
+  const id = crypto.randomUUID()
+  const imagePath = `${id}.jpg`
+  const upload = await supabase.storage.from("pin-images").upload(imagePath, image, { contentType: "image/jpeg" })
+  if (upload.error) throw upload.error
+  const { data: campaign, error: campaignError } = await supabase.from("campaigns").select("slug").eq("id", input.campaignId).single()
+  if (campaignError) { await supabase.storage.from("pin-images").remove([imagePath]); throw campaignError }
+  const { data, error } = await supabase.from("pins").insert({ id, image_path: imagePath, title: input.title.trim(), description: input.description.trim(), destination_path: `/campaigns/${campaign.slug}`, campaign_id: input.campaignId, product_id: input.productId ?? null, product_type: input.productType?.trim() || null }).select().single()
+  if (error) { await supabase.storage.from("pin-images").remove([imagePath]); throw error }
+  return mapPin(data as PinRow)
+}
+
+export async function createCampaignPins(inputs: Array<{ image: Buffer; title: string; description: string; productId?: string; productType?: string }>, campaignId: string, campaignSlug: string) {
+  const supabase = getSupabase()
+  const uploadedPaths: string[] = []
+  try {
+    const rows = await Promise.all(inputs.map(async (input) => {
+      if (!input.image.length || input.image.length > 15 * 1024 * 1024) throw new Error("Ein Pin-Bild ist leer oder zu groß.")
+      const id = crypto.randomUUID()
+      const imagePath = `${id}.jpg`
+      const upload = await supabase.storage.from("pin-images").upload(imagePath, input.image, { contentType: "image/jpeg" })
+      if (upload.error) throw upload.error
+      uploadedPaths.push(imagePath)
+      return { id, image_path: imagePath, title: input.title.trim(), description: input.description.trim(), destination_path: `/campaigns/${campaignSlug}`, campaign_id: campaignId, product_id: input.productId ?? null, product_type: input.productType?.trim() || null }
+    }))
+    const { data, error } = await supabase.from("pins").insert(rows).select()
+    if (error) throw error
+    return (data as PinRow[]).map(mapPin)
+  } catch (error) {
+    if (uploadedPaths.length) await supabase.storage.from("pin-images").remove(uploadedPaths)
+    throw error
   }
-
-  const image = Buffer.from(input.imageDataUrl.slice(JPEG_DATA_URL_PREFIX.length), "base64")
-  if (image.length === 0 || image.length > MAX_IMAGE_BYTES) {
-    throw new Error("Das ausgewählte Bild ist leer oder zu groß.")
-  }
-
-  await ensurePinDirectory()
-  const id = randomUUID()
-  const imageFilename = `${id}.jpg`
-  const record: PinRecord = {
-    id,
-    imageFilename,
-    title: input.title.trim(),
-    description: input.description.trim(),
-    affiliateLink: input.affiliateLink,
-    createdAt: new Date().toISOString(),
-  }
-
-  await writeFile(path.join(PIN_DIRECTORY, imageFilename), image, { flag: "wx" })
-  await writeFile(
-    path.join(PIN_DIRECTORY, `${id}.json`),
-    `${JSON.stringify(record, null, 2)}\n`,
-    { flag: "wx" }
-  )
-
-  return toStoredPin(record)
 }
 
 export async function readStoredPinImage(id: string) {
-  if (!PIN_ID_PATTERN.test(id)) return null
-
-  try {
-    return await readFile(path.join(PIN_DIRECTORY, `${id}.jpg`))
-  } catch {
-    return null
-  }
+  const { data, error } = await getSupabase().storage.from("pin-images").download(`${id}.jpg`)
+  return error || !data ? null : Buffer.from(await data.arrayBuffer())
 }
 
 export async function deleteStoredPin(id: string) {
-  if (!PIN_ID_PATTERN.test(id)) return false
-
-  const results = await Promise.allSettled([
-    unlink(path.join(PIN_DIRECTORY, `${id}.jpg`)),
-    unlink(path.join(PIN_DIRECTORY, `${id}.json`)),
+  const supabase = getSupabase()
+  const [{ error: rowError }, { error: imageError }] = await Promise.all([
+    supabase.from("pins").delete().eq("id", id),
+    supabase.storage.from("pin-images").remove([`${id}.jpg`]),
   ])
-
-  return results.some((result) => result.status === "fulfilled")
+  return !rowError && !imageError
 }

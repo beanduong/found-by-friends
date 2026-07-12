@@ -4,12 +4,15 @@ import {
   BASE_IMAGE_GENERATION_PROMPT,
   buildProductContextMessage,
 } from "@/lib/image-generation-prompt"
+import { OPENAI_IMAGE_MODEL, OPENAI_TEXT_MODEL, OPENAI_TEXT_REASONING } from "@/lib/openai-config"
 
 export const runtime = "nodejs"
 
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 const MAX_REFERENCE_IMAGES = 4
 const MAX_FILE_SIZE = 50 * 1024 * 1024
+const IMAGE_QUALITIES = new Set(["low", "high"] as const)
+type ImageQuality = "low" | "high"
 const IMAGE_VARIANTS = [
   {
     perspective:
@@ -81,16 +84,19 @@ async function generateImage({
   productContext,
   variant,
   variationNumber,
+  quality,
 }: {
   openai: OpenAI
   fileIds: string[]
   productContext: string
   variant: (typeof IMAGE_VARIANTS)[number]
   variationNumber: number
+  quality: ImageQuality
 }) {
   const response = await openai.responses.create(
     {
-      model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+      model: OPENAI_TEXT_MODEL,
+      reasoning: OPENAI_TEXT_REASONING,
       instructions: BASE_IMAGE_GENERATION_PROMPT,
       input: [
         {
@@ -111,10 +117,10 @@ async function generateImage({
       tools: [
         {
           type: "image_generation",
-          model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2",
+          model: OPENAI_IMAGE_MODEL,
           action: "generate",
           size: "1024x1280",
-          quality: "medium",
+          quality,
           output_format: "jpeg",
           output_compression: 85,
         },
@@ -145,6 +151,7 @@ export async function POST(request: Request) {
   const productType = getString(formData, "productType")
   const optionalInformation = getString(formData, "optionalInformation")
   const affiliateLink = getString(formData, "affiliateLink")
+  const quality = getString(formData, "quality") || "high"
   const productImages = formData
     .getAll("productImages")
     .filter((value): value is File => value instanceof File && value.size > 0)
@@ -155,6 +162,13 @@ export async function POST(request: Request) {
 
   if (!isValidAffiliateLink(affiliateLink)) {
     return Response.json({ error: "Ein gültiger Affiliate-Link ist erforderlich." }, { status: 400 })
+  }
+
+  if (!IMAGE_QUALITIES.has(quality as ImageQuality)) {
+    return Response.json(
+      { error: "Die Bildqualität muss low oder high sein." },
+      { status: 400 }
+    )
   }
 
   if (productImages.length === 0 || productImages.length > MAX_REFERENCE_IMAGES) {
@@ -189,13 +203,15 @@ export async function POST(request: Request) {
     })
     const [titlesResponse, descriptionsResponse, uploadedFiles] = await Promise.all([
       openai.responses.create({
-        model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+        model: OPENAI_TEXT_MODEL,
+        reasoning: OPENAI_TEXT_REASONING,
         instructions:
           "Create exactly six distinct potential Pinterest titles in German. Make them concise, specific, curiosity-led, and inspirational. They should sound like personal discoveries or useful finds, never like ads. Do not mention Amazon. Avoid clickbait, prices, discounts, URLs, hashtags, markdown, and invented product claims. Return only valid JSON: an array of exactly six strings.",
         input: contentContext,
       }),
       openai.responses.create({
-        model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+        model: OPENAI_TEXT_MODEL,
+        reasoning: OPENAI_TEXT_REASONING,
         instructions:
           "Create exactly six distinct potential Pinterest descriptions in German. Optimize them for an inspirational, discovery-led Pinterest content strategy. Write in a personal, warm, approachable voice, as if sharing a genuinely useful find with a friend. Focus on the idea, everyday use, mood, or problem it may solve without sounding promotional. Use relevant search language naturally, but do not keyword-stuff. Do not mention Amazon, sales, prices, discounts, URLs, hashtags, calls to buy, or invented product claims. Each description should be two or three natural sentences and work independently with any of the generated images. Return only valid JSON: an array of exactly six strings.",
         input: contentContext,
@@ -226,6 +242,7 @@ export async function POST(request: Request) {
           productContext,
           variant,
           variationNumber: index + 1,
+          quality: quality as ImageQuality,
         })
       )
     )

@@ -44,3 +44,7 @@ next-env.d.ts
 # locally saved generated pins
 /data/pins/*
 !/data/pins/.gitkeep
+
+# locally saved campaigns and article content
+/data/campaigns/*
+!/data/campaigns/.gitkeep

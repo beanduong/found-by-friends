@@ -14,12 +14,10 @@ Danach ist die App unter [http://localhost:3000](http://localhost:3000) erreichb
 
 ## OpenAI konfigurieren
 
-`OPENAI_API_KEY` aktiviert die Bild- und Textgenerierung. GPT Image 2 erzeugt die 4:5-Motive aus den hochgeladenen Produktreferenzen; GPT-5.6 Terra erstellt Titel und Beschreibung für die Pinterest-Pins.
+`OPENAI_API_KEY` aktiviert die Bild- und Textgenerierung. GPT Image 2 erzeugt die 4:5-Motive aus den hochgeladenen Produktreferenzen; GPT-5.6 Terra erstellt mit niedrigem Reasoning-Aufwand die Kampagnen- und Pinterest-Texte. Die Modelleinstellungen liegen zentral in `src/lib/openai-config.ts`.
 
 ```env
 OPENAI_API_KEY=sk-...
-OPENAI_TEXT_MODEL=gpt-5.6-terra
-OPENAI_IMAGE_MODEL=gpt-image-2
 ```
 
 ## Bild-Prompt

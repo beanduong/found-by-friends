@@ -7,22 +7,15 @@ import {
 
 export const runtime = "nodejs"
 
-function isValidAffiliateLink(value: string) {
-  try {
-    const url = new URL(value)
-    return url.protocol === "http:" || url.protocol === "https:"
-  } catch {
-    return false
-  }
-}
-
 function isCreatePinInput(
   input: unknown
 ): input is {
   imageDataUrl: string
   title: string
   description: string
-  affiliateLink: string
+  campaignId: string
+  productId?: string
+  productType?: string
 } {
   return (
     typeof input === "object" &&
@@ -30,14 +23,15 @@ function isCreatePinInput(
     "imageDataUrl" in input &&
     "title" in input &&
     "description" in input &&
-    "affiliateLink" in input &&
+    "campaignId" in input &&
     typeof input.imageDataUrl === "string" &&
     typeof input.title === "string" &&
     Boolean(input.title.trim()) &&
     typeof input.description === "string" &&
     Boolean(input.description.trim()) &&
-    typeof input.affiliateLink === "string" &&
-    isValidAffiliateLink(input.affiliateLink)
+    typeof input.campaignId === "string" &&
+    (!("productId" in input) || typeof input.productId === "string") &&
+    (!("productType" in input) || typeof input.productType === "string")
   )
 }
 

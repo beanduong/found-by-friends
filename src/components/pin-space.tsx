@@ -80,7 +80,7 @@ export function PinSpace({ initialPins }: { initialPins: SavedPin[] }) {
                 <CardDescription>{pin.description}</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="truncate text-xs text-muted-foreground">{pin.affiliateLink}</p>
+                <p className="truncate text-xs text-muted-foreground">{pin.destinationUrl}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Gespeichert am {new Intl.DateTimeFormat("de-DE").format(new Date(pin.createdAt))}
                 </p>
@@ -88,7 +88,7 @@ export function PinSpace({ initialPins }: { initialPins: SavedPin[] }) {
               <CardFooter className="flex flex-wrap gap-2">
                 <a
                   className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                  href={pin.affiliateLink}
+                  href={pin.destinationUrl}
                   rel="noreferrer"
                   target="_blank"
                 >

@@ -5,22 +5,13 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import {
   CheckIcon,
-  ExternalLinkIcon,
   ImageIcon,
   LoaderCircleIcon,
   WandSparklesIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { buttonVariants, Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -35,9 +26,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { savePin } from "@/lib/saved-pins"
-import { cn } from "@/lib/utils"
 
 type ImageResult = {
   imageDataUrl: string
@@ -50,13 +41,16 @@ type GenerationResult = {
   descriptions: string[]
 }
 
-export function PinStudio() {
+export function PinStudio({ campaignId }: { campaignId?: string } = {}) {
   const router = useRouter()
   const [productType, setProductType] = useState("")
   const [optionalInformation, setOptionalInformation] = useState("")
   const [affiliateLink, setAffiliateLink] = useState("")
+  const [lowQuality, setLowQuality] = useState(false)
   const [productImages, setProductImages] = useState<File[]>([])
   const [result, setResult] = useState<GenerationResult | null>(null)
+  const [productId, setProductId] = useState<string | null>(null)
+  const [savedPinCount, setSavedPinCount] = useState(0)
   const [selectedImage, setSelectedImage] = useState<number | null>(null)
   const [selectedTitle, setSelectedTitle] = useState<number | null>(null)
   const [selectedDescription, setSelectedDescription] = useState<number | null>(null)
@@ -71,6 +65,8 @@ export function PinStudio() {
 
     setIsLoading(true)
     setResult(null)
+    setProductId(null)
+    setSavedPinCount(0)
     setSelectedImage(null)
     setSelectedTitle(null)
     setSelectedDescription(null)
@@ -81,6 +77,7 @@ export function PinStudio() {
       formData.set("productType", productType)
       formData.set("optionalInformation", optionalInformation)
       formData.set("affiliateLink", affiliateLink)
+      formData.set("quality", lowQuality ? "low" : "high")
       productImages.forEach((file) => formData.append("productImages", file))
 
       const response = await fetch("/api/images", {
@@ -103,6 +100,12 @@ export function PinStudio() {
         titles: data.titles,
         descriptions: data.descriptions,
       })
+      if (campaignId) {
+        const productResponse = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, name: productType, productType, affiliateLink, optionalInformation }) })
+        const productData = (await productResponse.json()) as { product?: { id: string }; error?: string }
+        if (!productResponse.ok || !productData.product) throw new Error(productData.error || "Das Produkt konnte nicht gespeichert werden.")
+        setProductId(productData.product.id)
+      }
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -139,9 +142,15 @@ export function PinStudio() {
         imageDataUrl: image.imageDataUrl,
         title,
         description,
-        affiliateLink: image.affiliateLink,
+        campaignId: campaignId!,
+        productId: productId ?? undefined,
+        productType,
       })
-      router.push("/")
+      setSavedPinCount((count) => count + 1)
+      setSelectedImage(null)
+      setSelectedTitle(null)
+      setSelectedDescription(null)
+      router.refresh()
     } catch {
       setError("Der Pin konnte im Browser nicht gespeichert werden.")
     }
@@ -217,6 +226,15 @@ export function PinStudio() {
               <FieldDescription>Der Link wird unverändert in jeden Pin-Output übernommen.</FieldDescription>
             </Field>
 
+            <Field orientation="horizontal">
+              <FieldLabel htmlFor="low-quality">Low Quality</FieldLabel>
+              <Switch
+                id="low-quality"
+                checked={lowQuality}
+                onCheckedChange={setLowQuality}
+              />
+            </Field>
+
             <Field>
               <FieldLabel>Vier Perspektiven pro Durchlauf</FieldLabel>
               <FieldDescription>
@@ -264,59 +282,50 @@ export function PinStudio() {
               </EmptyHeader>
             </Empty>
           ) : result ? (
-            <div className="flex flex-col gap-10">
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div className="flex flex-col">
+              <section className="border-t py-7">
+                <div className="mb-4">
+                  <h3 className="text-sm font-semibold">Image</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Wähle ein Motiv für deinen Pin.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {result.images.map((image, index) => (
-                  <Card key={index} data-selected={selectedImage === index} className="data-[selected=true]:ring-2 data-[selected=true]:ring-ring">
+                  <button
+                    key={index}
+                    aria-label={`Motiv ${index + 1} auswählen`}
+                    aria-pressed={selectedImage === index}
+                    className="group relative overflow-hidden rounded-lg bg-muted ring-offset-2 ring-offset-background transition-transform duration-200 active:scale-[0.98] aria-pressed:ring-2 aria-pressed:ring-ring"
+                    onClick={() => setSelectedImage(index)}
+                    type="button"
+                  >
                     <Image
                       alt={`Generiertes Pinterest-Motiv ${index + 1}`}
-                      className="aspect-[4/5] w-full object-cover"
+                      className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
                       height={1280}
                       src={image.imageDataUrl}
                       unoptimized
                       width={1024}
                     />
-                    <CardHeader>
-                      <CardTitle>Motiv {index + 1}</CardTitle>
-                      <CardDescription>Vertikale Bildvariante im Format 4:5.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="truncate text-xs text-muted-foreground">{image.affiliateLink}</p>
-                    </CardContent>
-                    <CardFooter className="flex flex-wrap gap-2">
-                      <Button
-                        aria-pressed={selectedImage === index}
-                        variant={selectedImage === index ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedImage(index)}
-                      >
-                        {selectedImage === index ? <CheckIcon data-icon="inline-start" /> : null}
-                        {selectedImage === index ? "Ausgewählt" : "Bild auswählen"}
-                      </Button>
-                      <a
-                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-                        href={image.affiliateLink}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        Affiliate-Link öffnen
-                        <ExternalLinkIcon data-icon="inline-end" />
-                      </a>
-                    </CardFooter>
-                  </Card>
+                    {selectedImage === index ? (
+                      <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <CheckIcon className="size-4" />
+                      </span>
+                    ) : null}
+                  </button>
                 ))}
-              </div>
+                </div>
+              </section>
 
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Sechs potenzielle Titel</CardTitle>
-                    <CardDescription>
-                      Kurze, neugierig machende Ideen mit persönlichem Entdeckungscharakter.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ol className="flex flex-col gap-2">
+              <section className="border-t py-7">
+                <div className="mb-4">
+                  <h3 className="text-sm font-semibold">Title</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Wähle einen kurzen Titel mit Entdeckungscharakter.
+                  </p>
+                </div>
+                <ol className="grid grid-cols-1 gap-2 xl:grid-cols-2">
                       {result.titles.map((title, index) => (
                         <li key={index}>
                           <Button
@@ -330,19 +339,17 @@ export function PinStudio() {
                           </Button>
                         </li>
                       ))}
-                    </ol>
-                  </CardContent>
-                </Card>
+                </ol>
+              </section>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Sechs potenzielle Beschreibungen</CardTitle>
-                    <CardDescription>
-                      Persönlich, inspirativ und suchfreundlich, ohne werblich zu klingen.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ol className="flex flex-col gap-2">
+              <section className="border-t py-7">
+                <div className="mb-4">
+                  <h3 className="text-sm font-semibold">Description</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Wähle eine persönliche, suchfreundliche Beschreibung.
+                  </p>
+                </div>
+                <ol className="flex flex-col gap-2">
                       {result.descriptions.map((description, index) => (
                         <li key={index}>
                           <Button
@@ -358,32 +365,22 @@ export function PinStudio() {
                           </Button>
                         </li>
                       ))}
-                    </ol>
-                  </CardContent>
-                </Card>
-              </div>
+                </ol>
+              </section>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Pin zusammenstellen</CardTitle>
-                  <CardDescription>
-                    Wähle oben je ein Bild, einen Titel und eine Beschreibung aus.
-                  </CardDescription>
-                </CardHeader>
-                <CardFooter>
-                  <Button
-                    className="w-full sm:w-auto"
-                    disabled={
-                      selectedImage === null ||
-                      selectedTitle === null ||
-                      selectedDescription === null
-                    }
-                    onClick={saveSelectedPin}
-                  >
-                    Pin in meinem Space speichern
-                  </Button>
-                </CardFooter>
-              </Card>
+              <div className="border-t pt-7">
+                <Button
+                  className="w-full sm:w-auto"
+                  disabled={
+                    selectedImage === null ||
+                    selectedTitle === null ||
+                    selectedDescription === null
+                  }
+                  onClick={saveSelectedPin}
+                >
+                  {savedPinCount > 0 ? `Weiteren Pin speichern (${savedPinCount} gespeichert)` : "Pin in meinem Space speichern"}
+                </Button>
+              </div>
             </div>
           ) : (
             <Empty className="border">

@@ -1,5 +1,7 @@
 import OpenAI from "openai"
 
+import { OPENAI_TEXT_MODEL, OPENAI_TEXT_REASONING } from "@/lib/openai-config"
+
 type Brief = {
   niche?: string
   audience?: string
@@ -29,7 +31,8 @@ export async function POST(request: Request) {
   try {
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const response = await openai.responses.create({
-      model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+      model: OPENAI_TEXT_MODEL,
+      reasoning: OPENAI_TEXT_REASONING,
       instructions:
         "You are a Pinterest creative strategist. Return only valid JSON: an array of exactly three objects with string fields title, angle, pinCopy, productUse, and commerciality. commerciality must be exactly Editorial, Soft sell, or Product focus. Balance inspiration with commerce. Avoid generic marketing language. Write in the same language as the user's brief.",
       input: JSON.stringify({

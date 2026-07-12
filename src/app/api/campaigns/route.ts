@@ -1,0 +1,20 @@
+import { createCampaign, listCampaigns } from "@/lib/campaign-store"
+
+export const runtime = "nodejs"
+
+export async function GET() {
+  return Response.json({ campaigns: await listCampaigns() })
+}
+
+export async function POST(request: Request) {
+  const input = (await request.json()) as Record<string, unknown>
+  if (typeof input.name !== "string" || !input.name.trim()) {
+    return Response.json({ error: "Kampagnenname fehlt." }, { status: 400 })
+  }
+  const campaign = await createCampaign({
+    name: input.name,
+    headline: typeof input.headline === "string" && input.headline.trim() ? input.headline : input.name,
+    intro: typeof input.intro === "string" ? input.intro : "",
+  })
+  return Response.json({ campaign }, { status: 201 })
+}

@@ -1,0 +1,13 @@
+drop policy if exists "public campaigns write" on public.campaigns;
+drop policy if exists "public sections write" on public.campaign_sections;
+drop policy if exists "public pins write" on public.pins;
+drop policy if exists "public pin images read" on storage.objects;
+create policy "public campaigns insert" on public.campaigns for insert to anon, authenticated with check (true);
+create policy "public campaigns update" on public.campaigns for update to anon, authenticated using (true) with check (true);
+create policy "public campaigns delete" on public.campaigns for delete to anon, authenticated using (true);
+create policy "public sections insert" on public.campaign_sections for insert to anon, authenticated with check (true);
+create policy "public sections update" on public.campaign_sections for update to anon, authenticated using (true) with check (true);
+create policy "public sections delete" on public.campaign_sections for delete to anon, authenticated using (true);
+create policy "public pins insert" on public.pins for insert to anon, authenticated with check (true);
+create policy "public pins update" on public.pins for update to anon, authenticated using (true) with check (true);
+create policy "public pins delete" on public.pins for delete to anon, authenticated using (true);

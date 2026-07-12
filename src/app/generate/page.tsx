@@ -1,5 +1,5 @@
-import { PinStudio } from "@/components/pin-studio"
+import { redirect } from "next/navigation"
 
 export default function GeneratePage() {
-  return <PinStudio />
+  redirect("/admin")
 }
