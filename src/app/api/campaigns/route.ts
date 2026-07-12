@@ -1,4 +1,4 @@
-import { createCampaign, listCampaigns } from "@/lib/campaign-store"
+import { createCampaign, deleteCampaign, getCampaign, listCampaigns } from "@/lib/campaign-store"
 
 export const runtime = "nodejs"
 
@@ -17,4 +17,13 @@ export async function POST(request: Request) {
     intro: typeof input.intro === "string" ? input.intro : "",
   })
   return Response.json({ campaign }, { status: 201 })
+}
+
+export async function DELETE(request: Request) {
+  const id = new URL(request.url).searchParams.get("id")
+  if (!id) return Response.json({ error: "Kampagnen-ID fehlt." }, { status: 400 })
+  const campaign = await getCampaign(id)
+  if (!campaign) return Response.json({ error: "Kampagne nicht gefunden." }, { status: 404 })
+  await deleteCampaign(id)
+  return new Response(null, { status: 204 })
 }

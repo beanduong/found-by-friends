@@ -26,6 +26,24 @@ export async function createCampaign(input: { name: string; headline: string; in
 }
 
 export async function deleteCampaign(id: string) {
-  const { error } = await getSupabase().from("campaigns").delete().eq("id", id)
+  const supabase = getSupabase()
+  const [{ data: products, error: productsError }, { data: pins, error: pinsError }] = await Promise.all([
+    supabase.from("products").select("image_path, reference_image_paths").eq("campaign_id", id),
+    supabase.from("pins").select("image_path").eq("campaign_id", id),
+  ])
+  if (productsError) throw productsError
+  if (pinsError) throw pinsError
+
+  const { error } = await supabase.from("campaigns").delete().eq("id", id)
   if (error) throw error
+
+  const referencePaths = (products ?? []).flatMap((product) => Array.isArray(product.reference_image_paths) ? product.reference_image_paths.filter((path): path is string => typeof path === "string") : [])
+  const generatedPaths = [
+    ...(products ?? []).map((product) => product.image_path).filter((path): path is string => typeof path === "string"),
+    ...(pins ?? []).map((pin) => pin.image_path).filter((path): path is string => typeof path === "string"),
+  ]
+  await Promise.allSettled([
+    referencePaths.length ? supabase.storage.from("product-references").remove(referencePaths) : Promise.resolve(),
+    generatedPaths.length ? supabase.storage.from("pin-images").remove(generatedPaths) : Promise.resolve(),
+  ])
 }

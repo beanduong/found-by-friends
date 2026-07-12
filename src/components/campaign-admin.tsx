@@ -1,36 +1,31 @@
 import Link from "next/link"
-import { ArrowRightIcon, PlusIcon } from "lucide-react"
+import { ArrowUpRightIcon, PlusIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import type { Campaign } from "@/lib/campaign-store"
 import { cn } from "@/lib/utils"
 
 export function CampaignAdmin({ campaigns }: { campaigns: Campaign[] }) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-5 border-b pb-8">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">Content Operations</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Kampagnen</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">Jede Kampagne verbindet einen Blogartikel, Affiliate-Produkte und die dazugehörigen Pins.</p>
-        </div>
-        <Button nativeButton={false} render={<Link href="/admin/campaigns/new" />}><PlusIcon data-icon="inline-start" />Neue Kampagne</Button>
+      <div className="flex items-center justify-between gap-5 border-b pb-8">
+        <h1 className="text-3xl font-semibold tracking-tight">Kampagnen</h1>
+        <Button nativeButton={false} render={<Link href="/admin/campaigns/new" />} size="default"><PlusIcon data-icon="inline-start" />Neue Kampagne</Button>
       </div>
 
       <section className="py-8">
         {campaigns.length ? (
           <div className="grid gap-4 md:grid-cols-2">
             {campaigns.map((campaign) => (
-              <Card key={campaign.id}>
+              <Card key={campaign.id} className="h-full">
                 <CardHeader>
                   <CardTitle>{campaign.name}</CardTitle>
                   <CardDescription>{campaign.productCount} {campaign.productCount === 1 ? "Produkt" : "Produkte"}</CardDescription>
-                  <CardAction><ArrowRightIcon className="size-4 text-muted-foreground" /></CardAction>
                 </CardHeader>
-                <CardFooter className="gap-2">
+                <CardFooter className="mt-auto justify-end gap-2 border-t">
+                  <Link aria-label="Blog ansehen" className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))} href={`/campaigns/${campaign.slug}`} title="Blog ansehen"><ArrowUpRightIcon /></Link>
                   <Link className={cn(buttonVariants({ size: "sm" }))} href={`/admin/campaigns/${campaign.id}`}>Öffnen</Link>
-                  <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href={`/campaigns/${campaign.slug}`}>Blog ansehen</Link>
                 </CardFooter>
               </Card>
             ))}

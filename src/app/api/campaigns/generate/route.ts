@@ -2,7 +2,7 @@ import OpenAI, { toFile } from "openai"
 
 import { createCampaign, deleteCampaign } from "@/lib/campaign-store"
 import { BASE_IMAGE_GENERATION_PROMPT } from "@/lib/image-generation-prompt"
-import { OPENAI_IMAGE_MODEL, OPENAI_TEXT_MODEL, OPENAI_TEXT_REASONING } from "@/lib/openai-config"
+import { OPENAI_IMAGE_MODEL, OPENAI_IMAGE_REASONING, OPENAI_TEXT_MODEL, OPENAI_TEXT_REASONING } from "@/lib/openai-config"
 import { createCampaignPins } from "@/lib/pin-store"
 import { createCampaignProducts } from "@/lib/product-store"
 import { getSupabase } from "@/lib/supabase"
@@ -14,7 +14,9 @@ const MAX_IMAGES_PER_PRODUCT = 4
 const MAX_FILE_SIZE = 50 * 1024 * 1024
 const IMAGE_CONCURRENCY = 4
 const IMAGE_QUALITIES = new Set(["low", "high"] as const)
+const CONTENT_LANGUAGES = new Set(["de", "en"] as const)
 type ImageQuality = "low" | "high"
+type ContentLanguage = "de" | "en"
 
 type ProductInput = { id: string; name: string; description: string; affiliateLink: string }
 type PinCopy = { title: string; description: string }
@@ -73,7 +75,7 @@ function getGeneratedImage(response: OpenAI.Responses.Response) {
 async function generateImage(openai: OpenAI, task: ImageTask, quality: ImageQuality) {
   const response = await openai.responses.create({
     model: OPENAI_TEXT_MODEL,
-    reasoning: OPENAI_TEXT_REASONING,
+    reasoning: OPENAI_IMAGE_REASONING,
     instructions: BASE_IMAGE_GENERATION_PROMPT,
     input: [{ role: "user", content: [{ type: "input_text", text: task.instruction }, ...task.fileIds.map((fileId) => ({ type: "input_image" as const, file_id: fileId, detail: "high" as const }))] }],
     tools: [{ type: "image_generation", model: OPENAI_IMAGE_MODEL, action: "generate", size: "1024x1280", quality, output_format: "jpeg", output_compression: 85 }],
@@ -111,8 +113,10 @@ export async function POST(request: Request) {
     const formData = await request.formData()
     const topic = getString(formData, "topic")
     const additionalInformation = getString(formData, "additionalInformation")
+    const language = getString(formData, "language") || "de"
     const quality = getString(formData, "quality") || "high"
     if (!topic) return Response.json({ error: "Das Kampagnenthema fehlt." }, { status: 400 })
+    if (!CONTENT_LANGUAGES.has(language as ContentLanguage)) return Response.json({ error: "Die Sprache muss Deutsch oder Englisch sein." }, { status: 400 })
     if (!IMAGE_QUALITIES.has(quality as ImageQuality)) return Response.json({ error: "Die Bildqualität muss low oder high sein." }, { status: 400 })
     const products = parseProducts(getString(formData, "products"))
     const productFiles = new Map<string, File[]>()
@@ -124,12 +128,13 @@ export async function POST(request: Request) {
     }
 
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+    const contentLanguage = language === "en" ? "English" : "German"
     const [textResponse, uploadedReferences] = await Promise.all([
       openai.responses.create({
         model: OPENAI_TEXT_MODEL,
         reasoning: OPENAI_TEXT_REASONING,
-        instructions: "Erstelle ein vollständiges deutschsprachiges Content-Paket und antworte ausschließlich als valides JSON mit headline, intro, campaignPin und products. headline und intro gehören zum Blogartikel: headline ist eine redaktionelle Artikelüberschrift; intro ist ein substanzieller, persönlich klingender Einstieg mit 140–220 Wörtern in 2–3 kurzen Absätzen, getrennt durch doppelte Zeilenumbrüche. Erfinde dabei keine eigene Nutzung, Tests oder persönlichen Tatsachen. campaignPin ist die deutlich kürzere Social-Version desselben Themas: title ist prägnant und maximal 70 Zeichen lang; description besteht aus 2–3 kurzen Sätzen und maximal 350 Zeichen. campaignPin darf den Blogtext nicht einfach wiederholen. products enthält für jedes Input-Produkt in exakt derselben Reihenfolge name, headline, description und pins. pins enthält exakt zwei Objekte mit title und description. Kürze jeden von Amazon stammenden Produktnamen auf einen natürlichen, menschlich lesbaren Namen mit Produktart und höchstens einem wichtigen Unterscheidungsmerkmal. Entferne Maße, Belastbarkeit, Keyword-Aufzählungen, Shop-Sprache und Wiederholungen, außer ein Merkmal ist für die Unterscheidung wesentlich. Formuliere alle Produktbeschreibungen einheitlich: warm, redaktionell, konkret, 2–3 Sätze, gleicher Detailgrad und keine erfundenen Fakten. Pin-Texte sind spezifisch, inspirierend und nicht werblich. Erwähne weder Amazon noch Preise, Rabatte, URLs, Hashtags oder erfundene Eigenschaften. Kein Markdown.",
-        input: JSON.stringify({ topic, additionalInformation: additionalInformation || null, products: products.map(({ name, description }) => ({ name, description })) }),
+        instructions: `Create a complete content package in ${contentLanguage} and respond exclusively with valid JSON containing headline, intro, campaignPin, and products. Write every generated text field in ${contentLanguage}, even when the supplied topic or product information uses another language. headline and intro belong to the blog article: headline is an editorial article headline; intro is a substantial, personal-sounding introduction of 650–700 characters including spaces, never more than 700 characters, arranged in 2–3 short paragraphs separated by double line breaks. Do not invent personal use, tests, or personal facts. campaignPin is the distinctly shorter social version of the same topic: title is concise and no more than 70 characters; description consists of 2–3 short sentences and no more than 350 characters. campaignPin must not simply repeat the blog text. products contains, for every input product in exactly the same order, name, headline, description, and pins. pins contains exactly two objects with title and description. Shorten every Amazon-style product name to a natural, human-readable name containing the product type and at most one important distinguishing feature. Remove dimensions, load capacities, keyword lists, shop language, and repetition unless a feature is essential for distinction. Write all product descriptions consistently: warm, editorial, concrete, 2–3 sentences, the same level of detail, and no invented facts. Pin copy must be specific, inspiring, and non-promotional. Do not mention Amazon, prices, discounts, URLs, hashtags, or invented properties. No Markdown.`,
+        input: JSON.stringify({ language: contentLanguage, topic, additionalInformation: additionalInformation || null, products: products.map(({ name, description }) => ({ name, description })) }),
       }, { timeout: 2 * 60 * 1000 }),
       Promise.all(products.map(async (product) => {
         const fileIds = await Promise.all((productFiles.get(product.id) || []).map(async (file) => {
