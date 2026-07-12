@@ -57,4 +57,9 @@ Create a new image using the attached product references.
 
 Product type: {{product_type}}
 Optional information: {{optional_information}}
+
+Create variation {{variation_number}} of 4.
+Use this required perspective: {{perspective}}
+Human-presence requirement: {{human_presence_requirement}}
+Make its setting and composition clearly distinct from the other variations while preserving the referenced product accurately.
 ```

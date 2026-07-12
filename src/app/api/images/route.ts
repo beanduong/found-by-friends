@@ -10,11 +10,32 @@ export const runtime = "nodejs"
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 const MAX_REFERENCE_IMAGES = 4
 const MAX_FILE_SIZE = 50 * 1024 * 1024
-
-type PinMetadata = {
-  title: string
-  description: string
-}
+const IMAGE_VARIANTS = [
+  {
+    perspective:
+      "A three-quarter view from a natural standing eye level, showing the product and its surrounding environment.",
+    humanPresence:
+      "Do not show any people or human body parts. Avoid hands, arms, legs, feet, faces, silhouettes, and reflections of people. Suggest recent human activity only through naturally placed objects.",
+  },
+  {
+    perspective:
+      "A high-angle or overhead view that reveals the product's shape, use, and nearby activity.",
+    humanPresence:
+      "Do not show any people or human body parts. Avoid hands, arms, legs, feet, faces, silhouettes, and reflections of people. Suggest recent human activity only through naturally placed objects.",
+  },
+  {
+    perspective:
+      "A side view from a lower or seated eye level, with foreground depth and a clearly different silhouette.",
+    humanPresence:
+      "Human presence is optional. If it improves the scene, show only natural, unposed activity.",
+  },
+  {
+    perspective:
+      "An intimate close-up or detail-led view that highlights material, texture, and the product in use.",
+    humanPresence:
+      "Human presence is optional. If it improves the scene, show only natural, unposed activity.",
+  },
+] as const
 
 function getGeneratedImage(response: OpenAI.Responses.Response) {
   const image = response.output.find(
@@ -40,41 +61,32 @@ function isValidAffiliateLink(value: string) {
   }
 }
 
-function parsePinMetadata(value: string, imageCount: number) {
+function parseTextIdeas(value: string, expectedCount: number, label: string) {
   const parsed = JSON.parse(value.replace(/^```json\s*|\s*```$/g, "")) as unknown
 
-  if (!Array.isArray(parsed) || parsed.length !== imageCount) {
-    throw new Error("Invalid Pinterest metadata response.")
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length !== expectedCount ||
+    !parsed.every((item) => typeof item === "string" && item.trim())
+  ) {
+    throw new Error(`Invalid Pinterest ${label} response.`)
   }
 
-  return parsed.map((item) => {
-    if (
-      typeof item !== "object" ||
-      item === null ||
-      !("title" in item) ||
-      !("description" in item) ||
-      typeof item.title !== "string" ||
-      typeof item.description !== "string"
-    ) {
-      throw new Error("Invalid Pinterest metadata item.")
-    }
-
-    return { title: item.title, description: item.description } satisfies PinMetadata
-  })
+  return (parsed as string[]).map((item) => item.trim())
 }
 
 async function generateImage({
   openai,
   fileIds,
   productContext,
-  variation,
-  imageCount,
+  variant,
+  variationNumber,
 }: {
   openai: OpenAI
   fileIds: string[]
   productContext: string
-  variation: number
-  imageCount: number
+  variant: (typeof IMAGE_VARIANTS)[number]
+  variationNumber: number
 }) {
   const response = await openai.responses.create(
     {
@@ -86,7 +98,7 @@ async function generateImage({
           content: [
             {
               type: "input_text",
-              text: `${productContext}\n\nCreate variation ${variation} of ${imageCount}. Make its setting and composition distinct from the other variations.`,
+              text: `${productContext}\n\nCreate variation ${variationNumber} of ${IMAGE_VARIANTS.length}. Use this required perspective: ${variant.perspective} Human-presence requirement: ${variant.humanPresence} Make its setting and composition clearly distinct from the other variations while preserving the referenced product accurately.`,
             },
             ...fileIds.map((fileId) => ({
               type: "input_image" as const,
@@ -133,7 +145,6 @@ export async function POST(request: Request) {
   const productType = getString(formData, "productType")
   const optionalInformation = getString(formData, "optionalInformation")
   const affiliateLink = getString(formData, "affiliateLink")
-  const imageCount = Number.parseInt(getString(formData, "imageCount"), 10)
   const productImages = formData
     .getAll("productImages")
     .filter((value): value is File => value instanceof File && value.size > 0)
@@ -144,10 +155,6 @@ export async function POST(request: Request) {
 
   if (!isValidAffiliateLink(affiliateLink)) {
     return Response.json({ error: "Ein gültiger Affiliate-Link ist erforderlich." }, { status: 400 })
-  }
-
-  if (!Number.isInteger(imageCount) || imageCount < 1 || imageCount > 4) {
-    return Response.json({ error: "Die Bildanzahl muss zwischen 1 und 4 liegen." }, { status: 400 })
   }
 
   if (productImages.length === 0 || productImages.length > MAX_REFERENCE_IMAGES) {
@@ -176,51 +183,60 @@ export async function POST(request: Request) {
       productType,
       optionalInformation,
     })
-    const metadataResponse = await openai.responses.create({
-      model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
-      instructions:
-        "Create Pinterest metadata in German. Return only valid JSON: an array with exactly the requested number of objects. Every object must contain a concise title and a useful description. Do not include URLs, markdown, hashtags, or invented product claims.",
-      input: JSON.stringify({
-        imageCount,
-        productType,
-        optionalInformation: optionalInformation || null,
-      }),
+    const contentContext = JSON.stringify({
+      productType,
+      optionalInformation: optionalInformation || null,
     })
-    const metadata = parsePinMetadata(metadataResponse.output_text, imageCount)
-    const uploadedFiles = await Promise.all(
-      productImages.map(async (file) => {
-        const upload = await toFile(
-          Buffer.from(await file.arrayBuffer()),
-          file.name,
-          { type: file.type }
-        )
-        const result = await openai.files.create({
-          file: upload,
-          purpose: "vision",
+    const [titlesResponse, descriptionsResponse, uploadedFiles] = await Promise.all([
+      openai.responses.create({
+        model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+        instructions:
+          "Create exactly six distinct potential Pinterest titles in German. Make them concise, specific, curiosity-led, and inspirational. They should sound like personal discoveries or useful finds, never like ads. Do not mention Amazon. Avoid clickbait, prices, discounts, URLs, hashtags, markdown, and invented product claims. Return only valid JSON: an array of exactly six strings.",
+        input: contentContext,
+      }),
+      openai.responses.create({
+        model: process.env.OPENAI_TEXT_MODEL || "gpt-5.6-terra",
+        instructions:
+          "Create exactly six distinct potential Pinterest descriptions in German. Optimize them for an inspirational, discovery-led Pinterest content strategy. Write in a personal, warm, approachable voice, as if sharing a genuinely useful find with a friend. Focus on the idea, everyday use, mood, or problem it may solve without sounding promotional. Use relevant search language naturally, but do not keyword-stuff. Do not mention Amazon, sales, prices, discounts, URLs, hashtags, calls to buy, or invented product claims. Each description should be two or three natural sentences and work independently with any of the generated images. Return only valid JSON: an array of exactly six strings.",
+        input: contentContext,
+      }),
+      Promise.all(
+        productImages.map(async (file) => {
+          const upload = await toFile(
+            Buffer.from(await file.arrayBuffer()),
+            file.name,
+            { type: file.type }
+          )
+          const result = await openai.files.create({
+            file: upload,
+            purpose: "vision",
+          })
+          uploadedFileIds.push(result.id)
+          return result.id
         })
-        uploadedFileIds.push(result.id)
-        return result.id
-      })
-    )
+      ),
+    ])
+    const titles = parseTextIdeas(titlesResponse.output_text, 6, "titles")
+    const descriptions = parseTextIdeas(descriptionsResponse.output_text, 6, "descriptions")
     const imageData = await Promise.all(
-      Array.from({ length: imageCount }, (_, index) =>
+      IMAGE_VARIANTS.map((variant, index) =>
         generateImage({
           openai,
           fileIds: uploadedFiles,
           productContext,
-          variation: index + 1,
-          imageCount,
+          variant,
+          variationNumber: index + 1,
         })
       )
     )
 
     return Response.json({
-      results: imageData.map((base64, index) => ({
+      images: imageData.map((base64) => ({
         imageDataUrl: `data:image/jpeg;base64,${base64}`,
-        title: metadata[index]!.title,
-        description: metadata[index]!.description,
         affiliateLink,
       })),
+      titles,
+      descriptions,
     })
   } catch (error) {
     console.error("Pinterest image generation failed.", error)
