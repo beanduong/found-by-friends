@@ -1,8 +1,10 @@
 "use client"
 
 import Image from "next/image"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import {
+  CheckIcon,
   ExternalLinkIcon,
   ImageIcon,
   LoaderCircleIcon,
@@ -34,6 +36,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { savePin } from "@/lib/saved-pins"
 import { cn } from "@/lib/utils"
 
 type ImageResult = {
@@ -48,11 +51,15 @@ type GenerationResult = {
 }
 
 export function PinStudio() {
+  const router = useRouter()
   const [productType, setProductType] = useState("")
   const [optionalInformation, setOptionalInformation] = useState("")
   const [affiliateLink, setAffiliateLink] = useState("")
   const [productImages, setProductImages] = useState<File[]>([])
   const [result, setResult] = useState<GenerationResult | null>(null)
+  const [selectedImage, setSelectedImage] = useState<number | null>(null)
+  const [selectedTitle, setSelectedTitle] = useState<number | null>(null)
+  const [selectedDescription, setSelectedDescription] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -64,6 +71,9 @@ export function PinStudio() {
 
     setIsLoading(true)
     setResult(null)
+    setSelectedImage(null)
+    setSelectedTitle(null)
+    setSelectedDescription(null)
     setError("")
 
     try {
@@ -104,17 +114,41 @@ export function PinStudio() {
     }
   }
 
-  return (
-    <main className="min-h-[100dvh] bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-7xl items-center px-6 py-4">
-          <div>
-            <p className="text-sm font-semibold">Pinframe</p>
-            <p className="text-xs text-muted-foreground">Pinterest content studio</p>
-          </div>
-        </div>
-      </header>
+  async function saveSelectedPin() {
+    if (
+      !result ||
+      selectedImage === null ||
+      selectedTitle === null ||
+      selectedDescription === null
+    ) {
+      setError("Wähle ein Bild, einen Titel und eine Beschreibung aus.")
+      return
+    }
 
+    const image = result.images[selectedImage]
+    const title = result.titles[selectedTitle]
+    const description = result.descriptions[selectedDescription]
+
+    if (!image || !title || !description) {
+      setError("Die ausgewählte Kombination ist nicht mehr verfügbar.")
+      return
+    }
+
+    try {
+      await savePin({
+        imageDataUrl: image.imageDataUrl,
+        title,
+        description,
+        affiliateLink: image.affiliateLink,
+      })
+      router.push("/")
+    } catch {
+      setError("Der Pin konnte im Browser nicht gespeichert werden.")
+    }
+  }
+
+  return (
+    <main className="flex-1 bg-background">
       <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[420px_1fr]">
         <section className="border-b px-6 py-10 lg:border-r lg:border-b-0">
           <div className="mb-8">
@@ -233,7 +267,7 @@ export function PinStudio() {
             <div className="flex flex-col gap-10">
               <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
                 {result.images.map((image, index) => (
-                  <Card key={index}>
+                  <Card key={index} data-selected={selectedImage === index} className="data-[selected=true]:ring-2 data-[selected=true]:ring-ring">
                     <Image
                       alt={`Generiertes Pinterest-Motiv ${index + 1}`}
                       className="aspect-[4/5] w-full object-cover"
@@ -249,9 +283,18 @@ export function PinStudio() {
                     <CardContent>
                       <p className="truncate text-xs text-muted-foreground">{image.affiliateLink}</p>
                     </CardContent>
-                    <CardFooter>
+                    <CardFooter className="flex flex-wrap gap-2">
+                      <Button
+                        aria-pressed={selectedImage === index}
+                        variant={selectedImage === index ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setSelectedImage(index)}
+                      >
+                        {selectedImage === index ? <CheckIcon data-icon="inline-start" /> : null}
+                        {selectedImage === index ? "Ausgewählt" : "Bild auswählen"}
+                      </Button>
                       <a
-                        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
                         href={image.affiliateLink}
                         rel="noreferrer"
                         target="_blank"
@@ -273,9 +316,19 @@ export function PinStudio() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
-                      {result.titles.map((title) => (
-                        <li key={title}>{title}</li>
+                    <ol className="flex flex-col gap-2">
+                      {result.titles.map((title, index) => (
+                        <li key={index}>
+                          <Button
+                            aria-pressed={selectedTitle === index}
+                            className="h-auto w-full justify-start whitespace-normal text-left"
+                            variant={selectedTitle === index ? "default" : "outline"}
+                            onClick={() => setSelectedTitle(index)}
+                          >
+                            {selectedTitle === index ? <CheckIcon data-icon="inline-start" /> : null}
+                            {title}
+                          </Button>
+                        </li>
                       ))}
                     </ol>
                   </CardContent>
@@ -289,14 +342,48 @@ export function PinStudio() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ol className="flex list-decimal flex-col gap-4 pl-5 text-sm leading-relaxed">
-                      {result.descriptions.map((description) => (
-                        <li key={description}>{description}</li>
+                    <ol className="flex flex-col gap-2">
+                      {result.descriptions.map((description, index) => (
+                        <li key={index}>
+                          <Button
+                            aria-pressed={selectedDescription === index}
+                            className="h-auto w-full justify-start whitespace-normal text-left leading-relaxed"
+                            variant={selectedDescription === index ? "default" : "outline"}
+                            onClick={() => setSelectedDescription(index)}
+                          >
+                            {selectedDescription === index ? (
+                              <CheckIcon data-icon="inline-start" />
+                            ) : null}
+                            {description}
+                          </Button>
+                        </li>
                       ))}
                     </ol>
                   </CardContent>
                 </Card>
               </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Pin zusammenstellen</CardTitle>
+                  <CardDescription>
+                    Wähle oben je ein Bild, einen Titel und eine Beschreibung aus.
+                  </CardDescription>
+                </CardHeader>
+                <CardFooter>
+                  <Button
+                    className="w-full sm:w-auto"
+                    disabled={
+                      selectedImage === null ||
+                      selectedTitle === null ||
+                      selectedDescription === null
+                    }
+                    onClick={saveSelectedPin}
+                  >
+                    Pin in meinem Space speichern
+                  </Button>
+                </CardFooter>
+              </Card>
             </div>
           ) : (
             <Empty className="border">
