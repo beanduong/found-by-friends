@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pinframe — Niche content studio",
-  description: "Create Pinterest concepts around emerging niches and affiliate products.",
+  title: "foundbyfriends — Fundstücke für den Alltag",
+  description: "Fundstücke, Ideen und praktische Guides für Balkon, Garten und Zuhause.",
 };
 
 export default function RootLayout({

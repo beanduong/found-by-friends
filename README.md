@@ -1,4 +1,4 @@
-# Pinframe
+# foundbyfriends
 
 Ein erster Produktprototyp für Pinterest-Nischen- und Affiliate-Content. Das Studio verbindet einen kuratierten Editorial-Lifestyle-Basisprompt mit dynamischen Produktangaben.
 

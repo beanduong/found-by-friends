@@ -8,8 +8,8 @@ export function SiteHeader() {
     <header className="border-b bg-background">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
         <Link href="/">
-          <p className="text-sm font-semibold">Pinframe</p>
-          <p className="text-xs text-muted-foreground">Pinterest content studio</p>
+          <p className="text-sm font-semibold">foundbyfriends</p>
+          <p className="text-xs text-muted-foreground">Fundstücke &amp; Ideen</p>
         </Link>
         <nav aria-label="Hauptnavigation" className="flex items-center gap-2">
           <Link className={cn(buttonVariants({ variant: "ghost", size: "sm" }))} href="/">
