@@ -10,6 +10,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-blog-body: var(--font-sans);
+  --font-blog-display: var(--font-instrument-serif);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -127,4 +129,28 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Public editorial layer. Keep admin UI on the shared shadcn tokens above. */
+.blog {
+  --blog-rule: color-mix(in oklab, var(--foreground) 15%, transparent);
+  --blog-reading-measure: 42rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.blog-display {
+  font-weight: 400;
+  letter-spacing: -0.045em;
+}
+
+.blog-prose {
+  max-width: var(--blog-reading-measure);
+  font-size: clamp(1.35rem, 2.15vw, 2rem);
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+.blog-rule {
+  border-color: var(--blog-rule);
 }

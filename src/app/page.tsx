@@ -1,9 +1,7 @@
-import Image from "next/image"
-import Link from "next/link"
-
+import { ArticleTeaser } from "@/components/blog/article-teaser"
+import { BlogShell } from "@/components/blog/blog-shell"
 import { listCampaigns } from "@/lib/campaign-store"
 import { listProducts } from "@/lib/product-store"
-import { cn } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
 
@@ -39,13 +37,13 @@ export default async function BlogHome() {
   )
 
   return (
-    <main className="flex-1 bg-white text-black">
-      <section className="border-b border-black/15 px-6 py-[clamp(4rem,9vw,9rem)] sm:px-10">
+    <BlogShell className="bg-white text-black">
+      <section className="blog-rule border-b px-6 py-[clamp(4rem,9vw,9rem)] sm:px-10">
         <div className="mx-auto w-full max-w-7xl">
           <h1 className="text-[clamp(2.7rem,10.8vw,10rem)] leading-[0.78] font-semibold tracking-[-0.075em]">
             foundbyfriends
           </h1>
-          <p className="mt-[clamp(4rem,8vw,8rem)] max-w-4xl font-serif text-[clamp(2.25rem,4.5vw,5rem)] leading-[1.02] font-normal tracking-[-0.04em] text-balance">
+          <p className="blog-display mt-[clamp(4rem,8vw,8rem)] max-w-4xl font-blog-display text-[clamp(2.25rem,4.5vw,5rem)] leading-[1.02] text-balance">
             Willkommen bei foundbyfriends – Fundstücke und Ideen für ein schöneres, leichteres
             Zuhause.
           </p>
@@ -59,30 +57,7 @@ export default async function BlogHome() {
             {articles.map((article, index) => {
               const layout = articleLayouts[index % articleLayouts.length]!
 
-              return (
-                <article className={layout.article} key={article.id}>
-                  <Link className="group block" href={`/campaigns/${article.slug}`}>
-                    <div className={cn("relative overflow-hidden bg-muted", layout.image)}>
-                      {article.imageUrl ? (
-                        <Image
-                          alt={`Teaserbild für ${article.headline}`}
-                          className="object-cover transition-transform duration-700 group-hover:scale-[1.015]"
-                          fill
-                          sizes="(max-width: 1023px) 100vw, 66vw"
-                          src={article.imageUrl}
-                          unoptimized
-                        />
-                      ) : null}
-                    </div>
-                    <h2 className="mt-5 max-w-[22ch] font-serif text-[clamp(2rem,3.25vw,4rem)] leading-[1.02] font-normal tracking-[-0.035em]">
-                      {article.headline}
-                    </h2>
-                    <span className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
-                      Artikel lesen
-                    </span>
-                  </Link>
-                </article>
-              )
+              return <div className={layout.article} key={article.id}><ArticleTeaser headline={article.headline} href={`/campaigns/${article.slug}`} imageClassName={layout.image} imageUrl={article.imageUrl} /></div>
             })}
           </div>
         </section>
@@ -91,6 +66,6 @@ export default async function BlogHome() {
           <p className="mx-auto max-w-7xl text-lg">Die ersten Artikel entstehen gerade.</p>
         </section>
       )}
-    </main>
+    </BlogShell>
   )
 }
