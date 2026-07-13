@@ -157,7 +157,7 @@ export function PinStudio({ campaignId }: { campaignId?: string } = {}) {
   }
 
   return (
-    <main className="flex-1 bg-background">
+    <div className="flex-1 bg-background">
       <div className="mx-auto grid max-w-7xl grid-cols-1 lg:grid-cols-[420px_1fr]">
         <section className="border-b px-6 py-10 lg:border-r lg:border-b-0">
           <div className="mb-8">
@@ -397,6 +397,6 @@ export function PinStudio({ campaignId }: { campaignId?: string } = {}) {
           )}
         </section>
       </div>
-    </main>
+    </div>
   )
 }

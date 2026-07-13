@@ -89,7 +89,7 @@ export function CampaignCreationForm() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
       <div className="border-b pb-8">
         <h1 className="text-3xl font-semibold tracking-tight">Kampagne anlegen</h1>
       </div>
@@ -151,8 +151,8 @@ export function CampaignCreationForm() {
         </div>
 
         {error && <Alert className="mt-6" variant="destructive"><AlertTitle>Erstellung fehlgeschlagen</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-        <div className="mt-8 flex flex-wrap justify-end gap-3 border-t pt-6"><Button nativeButton={false} render={<Link href="/admin" />} variant="outline">Abbrechen</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}{isSubmitting ? "Content-Paket wird erstellt" : "Kampagne erstellen"}</Button></div>
+        <div className="mt-8 flex flex-wrap justify-end gap-3 border-t pt-6"><Button nativeButton={false} render={<Link href="/admin/campaigns" />} variant="outline">Abbrechen</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}{isSubmitting ? "Content-Paket wird erstellt" : "Kampagne erstellen"}</Button></div>
       </form>
-    </main>
+    </div>
   )
 }

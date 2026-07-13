@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 export function CampaignAdmin({ campaigns }: { campaigns: Campaign[] }) {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+    <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
       <div className="flex items-center justify-between gap-5 border-b pb-8">
         <h1 className="text-3xl font-semibold tracking-tight">Kampagnen</h1>
         <Button nativeButton={false} render={<Link href="/admin/campaigns/new" />} size="default"><PlusIcon data-icon="inline-start" />Neue Kampagne</Button>
@@ -38,6 +38,6 @@ export function CampaignAdmin({ campaigns }: { campaigns: Campaign[] }) {
           </div>
         )}
       </section>
-    </main>
+    </div>
   )
 }

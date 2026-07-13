@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 
 import { AdminHeader } from "@/components/admin/admin-header"
 import { AdminLoginForm } from "@/components/admin/admin-login-form"
+import { AdminShell } from "@/components/admin/admin-shell"
 import { ADMIN_SESSION_COOKIE, hasValidAdminSession } from "@/lib/admin-auth"
 
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -17,10 +18,5 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
     )
   }
 
-  return (
-    <>
-      <AdminHeader />
-      {children}
-    </>
-  )
+  return <AdminShell>{children}</AdminShell>
 }
