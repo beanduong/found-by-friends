@@ -11,20 +11,22 @@ Use the attachments as the authoritative reference for the product. Preserve its
 
 Infer an appealing everyday setting, activity, season, composition, and small collection of supporting objects from the product type. If optional information is supplied, use it as additional product or scene direction and infer everything else intelligently.
 
-Create a scene that feels like an enjoyable moment someone noticed while living, planting, cooking, working, resting, hosting, or preparing—not a set constructed around a product. Suggest life in progress through hands performing a task, a cup set down nearby, a pulled-out chair, loose soil, open doors, unfinished work, casually placed tools, or another natural trace of human presence.
+Create a scene that feels like an enjoyable moment someone noticed while living, planting, cooking, working, resting, hosting, or preparing—not a set constructed around a product. Suggest life in progress through a small, product-relevant trace such as a cup set down nearby, a pulled-out chair, open doors, unfinished work, or a casually placed everyday object. Choose only details that make sense for the product and scene.
+
+Human presence is optional, never required. Prefer an unoccupied scene unless a person is genuinely needed to show how the product is used. Never add cropped, disembodied hands, arms, legs, or feet entering from the edge of the frame merely to imply activity.
 
 Choose the composition that best suits the product:
 
 - Use a wider environmental view for furniture, planters, structures, and larger objects.
 - Use an intimate activity crop for small functional objects.
-- Use an overhead or first-person viewpoint for planting, preparation, tools, or hands-on activities.
-- Use partial hands, arms, a lap, or feet when human presence makes the moment more immediate.
+- Use an overhead or first-person viewpoint only when it naturally suits a hands-on product or activity.
+- Include a person or body part only when it is essential to the product's plausible use; otherwise, keep the scene unoccupied.
 
 Keep the product at its natural scale. Let it blend into the activity and environment instead of organizing the entire image around it. It may be seen obliquely, partly overlapped by plants or foreground objects, naturally cropped, or surrounded by other elements of similar visual importance. It must not be the only sharp, bright, high-contrast, or carefully positioned element.
 
 Favor believable European balconies, gardens, terraces, kitchens, workshops, and domestic spaces. These may be older, contemporary, rural, or urban. Do not restrict every scene to distressed brick, aged plaster, or a theatrical rustic setting.
 
-Create a moderately abundant environment using plants, tools, soil, furniture, pots, textiles, architecture, food, or other elements relevant to the activity. Include a few ordinary imperfections such as nursery pots, plant labels, loose soil, mismatched containers, practical gloves, uneven growth, casually positioned objects, or sun-faded furniture. Keep these details natural rather than deliberately decorative.
+Create a moderately abundant environment using plants, furniture, pots, textiles, architecture, food, or other elements relevant to the activity. Avoid generic gardening cues. Soil, shovels, trowels, gardening gloves, and planting tools are allowed only when the attached product is directly used for planting or gardening; never add them merely because the setting is a balcony, terrace, or outdoor space. Include at most one small, product-relevant imperfection or supporting object, and keep it natural rather than deliberately decorative.
 
 Unless the product or optional setting clearly suggests otherwise, default to a bright, dry spring or summer atmosphere. Use clear or lightly clouded conditions with lively natural daylight. Choose open sun, gentle directional light, dappled leaf shadows, or bright open shade according to the setting.
 

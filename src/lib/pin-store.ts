@@ -2,13 +2,13 @@ import "server-only"
 
 import { getSupabase } from "@/lib/supabase"
 
-export type StoredPin = { id: string; imageUrl: string; title: string; description: string; destinationUrl: string; createdAt: string; campaignId?: string; productId?: string; productType?: string }
-type PinRow = { id: string; image_path: string; title: string; description: string; destination_path: string; created_at: string; campaign_id: string | null; product_id: string | null; product_type: string | null }
+export type StoredPin = { id: string; imageUrl: string; title: string; description: string; destinationUrl: string; createdAt: string; campaignId?: string; productId?: string; productType?: string; label?: string; template?: string }
+type PinRow = { id: string; image_path: string; title: string; description: string; destination_path: string; created_at: string; campaign_id: string | null; product_id: string | null; product_type: string | null; label: string | null; template: string | null }
 const PREFIX = "data:image/jpeg;base64,"
 
 function mapPin(row: PinRow): StoredPin {
   const { data } = getSupabase().storage.from("pin-images").getPublicUrl(row.image_path)
-  return { id: row.id, imageUrl: data.publicUrl, title: row.title, description: row.description, destinationUrl: row.destination_path, createdAt: row.created_at, campaignId: row.campaign_id ?? undefined, productId: row.product_id ?? undefined, productType: row.product_type ?? undefined }
+  return { id: row.id, imageUrl: data.publicUrl, title: row.title, description: row.description, destinationUrl: row.destination_path, createdAt: row.created_at, campaignId: row.campaign_id ?? undefined, productId: row.product_id ?? undefined, productType: row.product_type ?? undefined, label: row.label ?? undefined, template: row.template ?? undefined }
 }
 
 export async function listStoredPins() {
@@ -39,7 +39,7 @@ export async function createStoredPin(input: { imageDataUrl: string; title: stri
   return mapPin(data as PinRow)
 }
 
-export async function createCampaignPins(inputs: Array<{ image: Buffer; title: string; description: string; productId?: string; productType?: string }>, campaignId: string, campaignSlug: string) {
+export async function createCampaignPins(inputs: Array<{ image: Buffer; title: string; description: string; productId?: string; productType?: string; label?: string; template?: string }>, campaignId: string, campaignSlug: string) {
   const supabase = getSupabase()
   const uploadedPaths: string[] = []
   try {
@@ -50,7 +50,7 @@ export async function createCampaignPins(inputs: Array<{ image: Buffer; title: s
       const upload = await supabase.storage.from("pin-images").upload(imagePath, input.image, { contentType: "image/jpeg" })
       if (upload.error) throw upload.error
       uploadedPaths.push(imagePath)
-      return { id, image_path: imagePath, title: input.title.trim(), description: input.description.trim(), destination_path: `/campaigns/${campaignSlug}`, campaign_id: campaignId, product_id: input.productId ?? null, product_type: input.productType?.trim() || null }
+      return { id, image_path: imagePath, title: input.title.trim(), description: input.description.trim(), destination_path: `/campaigns/${campaignSlug}`, campaign_id: campaignId, product_id: input.productId ?? null, product_type: input.productType?.trim() || null, label: input.label?.trim() || null, template: input.template?.trim() || null }
     }))
     const { data, error } = await supabase.from("pins").insert(rows).select()
     if (error) throw error
@@ -64,6 +64,11 @@ export async function createCampaignPins(inputs: Array<{ image: Buffer; title: s
 export async function readStoredPinImage(id: string) {
   const { data, error } = await getSupabase().storage.from("pin-images").download(`${id}.jpg`)
   return error || !data ? null : Buffer.from(await data.arrayBuffer())
+}
+
+export async function replaceStoredPinImage(id: string, image: Buffer) {
+  const { error } = await getSupabase().storage.from("pin-images").update(`${id}.jpg`, image, { contentType: "image/jpeg", upsert: true })
+  if (error) throw error
 }
 
 export async function deleteStoredPin(id: string) {

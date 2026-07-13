@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator"
 import { CopyLinkField } from "@/components/copy-link-field"
 import { DeleteCampaignButton } from "@/components/delete-campaign-button"
+import { PinImageEditor } from "@/components/pin-image-editor"
 import { getCampaign } from "@/lib/campaign-store"
 import { listCampaignPins } from "@/lib/pin-store"
 import { listProducts } from "@/lib/product-store"
@@ -20,7 +21,7 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
   const [campaign, products, pins] = await Promise.all([getCampaign(id), listProducts(id), listCampaignPins(id)])
   if (!campaign) notFound()
 
-  const campaignPin = pins.find((pin) => !pin.productId)
+  const articlePins = pins.filter((pin) => !pin.productId)
   const productPins = pins.filter((pin) => pin.productId)
   const productNames = new Map(products.map((product) => [product.id, product.name]))
 
@@ -33,29 +34,19 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
 
       <section className="py-8">
         <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-semibold">Kampagne</h2>
+          <h2 className="text-lg font-semibold">Blogartikel</h2>
           <Badge variant="secondary">{products.length} {products.length === 1 ? "Produkt" : "Produkte"}</Badge>
         </div>
-        <Card className={cn("grid gap-0 p-4", campaignPin && "md:grid-cols-[220px_minmax(0,1fr)]")}>
-          {campaignPin ? (
-            <div aria-label={campaignPin.title} className="aspect-4/5 w-full self-start rounded-lg bg-cover bg-center" role="img" style={{ backgroundImage: `url(${JSON.stringify(campaignPin.imageUrl)})` }} />
-          ) : null}
+        <Card className={cn("grid gap-0 p-4", products[0]?.imageUrl && "md:grid-cols-[220px_minmax(0,1fr)]")}>
+          {products[0]?.imageUrl ? <div aria-label={`Titelbild für ${campaign.headline}`} className="aspect-4/5 w-full self-start rounded-lg bg-cover bg-center" role="img" style={{ backgroundImage: `url(${JSON.stringify(products[0].imageUrl)})` }} /> : null}
           <div className="flex flex-col py-6">
             <CardHeader>
-              <CardDescription>Kampagnen-Pin</CardDescription>
-              <CardTitle className="text-xl leading-snug">{campaignPin?.title || campaign.headline}</CardTitle>
+              <CardDescription>Artikelentwurf</CardDescription>
+              <CardTitle className="text-xl leading-snug">{campaign.headline}</CardTitle>
             </CardHeader>
             <CardContent className="flex-1">
-              <p className="leading-6 text-muted-foreground">{campaignPin?.description || campaign.intro}</p>
+              <p className="whitespace-pre-line leading-6 text-muted-foreground">{campaign.intro}</p>
               <CopyLinkField path={`/campaigns/${campaign.slug}`} />
-
-              <Separator className="my-7" />
-
-              <div>
-                <p className="text-sm text-muted-foreground">Blogartikel</p>
-                <h3 className="mt-1 text-lg font-medium leading-snug">{campaign.headline}</h3>
-                <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">{campaign.intro}</p>
-              </div>
 
               <Separator className="my-7" />
 
@@ -76,9 +67,24 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
       </section>
 
       <section className="border-t py-8">
-        <h2 className="text-lg font-semibold">Produkt-Pins</h2>
+        <div className="flex items-baseline justify-between gap-4"><h2 className="text-lg font-semibold">Pins</h2><Badge variant="secondary">{pins.length} {pins.length === 1 ? "Pin" : "Pins"}</Badge></div>
+        {articlePins.length ? <div className="mt-5"><p className="mb-3 text-sm font-medium text-muted-foreground">Artikel-Pins</p><div className="space-y-4">{articlePins.map((pin) => (
+          <Card className="grid gap-0 p-4 md:grid-cols-[220px_minmax(0,1fr)]" key={pin.id}>
+            <div aria-label={pin.title} className="relative aspect-4/5 w-full self-start overflow-hidden rounded-lg bg-cover bg-center" role="img" style={{ backgroundImage: `url(${JSON.stringify(pin.imageUrl)})` }}>
+              <div aria-hidden="true" className="absolute inset-0 bg-black/30" />
+              <p className="absolute inset-x-5 top-1/2 -translate-y-1/2 text-left font-blog-display text-2xl leading-[0.95] text-white drop-shadow-sm">
+                {campaign.headline}
+              </p>
+              <p className="absolute inset-x-4 bottom-4 text-center text-[10px] font-semibold tracking-[0.08em] text-white">
+                foundbyfriends
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-col justify-center py-6"><CardHeader><CardDescription>{pin.template === "headline-overlay" ? "Headline auf Bild" : pin.label || "Artikel-Pin"}</CardDescription><CardTitle className="text-xl leading-snug">{pin.title}</CardTitle></CardHeader><CardContent><p className="leading-6 text-muted-foreground">{pin.description}</p><div className="mt-4"><PinImageEditor pinId={pin.id} /></div><CopyLinkField path={`/campaigns/${campaign.slug}`} /></CardContent></div>
+          </Card>
+        ))}</div></div> : null}
         {productPins.length ? (
           <div className="mt-5 space-y-4">
+            <p className="text-sm font-medium text-muted-foreground">Produkt-Pins</p>
             {productPins.map((pin) => (
               <Card className="grid gap-0 p-4 md:grid-cols-[220px_minmax(0,1fr)]" key={pin.id}>
                 <div aria-label={pin.title} className="aspect-4/5 w-full self-start rounded-lg bg-cover bg-center" role="img" style={{ backgroundImage: `url(${JSON.stringify(pin.imageUrl)})` }} />
@@ -89,6 +95,7 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
                   </CardHeader>
                   <CardContent>
                     <p className="leading-6 text-muted-foreground">{pin.description}</p>
+                    <div className="mt-4"><PinImageEditor pinId={pin.id} /></div>
                     {pin.productId ? <CopyLinkField path={`/campaigns/${campaign.slug}#${pin.productId}`} /> : null}
                   </CardContent>
                 </div>
