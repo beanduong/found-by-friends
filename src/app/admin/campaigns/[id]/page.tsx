@@ -25,7 +25,7 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
   const productNames = new Map(products.map((product) => [product.id, product.name]))
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+    <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
       <div className="flex items-end justify-between gap-6 border-b pb-8">
         <div><h1 className="text-3xl font-semibold tracking-tight">{campaign.name}</h1></div>
         <div className="flex gap-2"><Link aria-label="Blog ansehen" className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))} href={`/campaigns/${campaign.slug}`} title="Blog ansehen"><ArrowUpRightIcon /></Link><DeleteCampaignButton campaignId={campaign.id} campaignName={campaign.name} /></div>
@@ -99,6 +99,6 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
           <p className="mt-5 border-y py-8 text-sm text-muted-foreground">Noch keine Produkt-Pins in dieser Kampagne.</p>
         )}
       </section>
-    </main>
+    </div>
   )
 }
