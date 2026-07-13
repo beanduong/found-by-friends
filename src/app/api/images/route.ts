@@ -30,13 +30,13 @@ const IMAGE_VARIANTS = [
     perspective:
       "A side view from a lower or seated eye level, with foreground depth and a clearly different silhouette.",
     humanPresence:
-      "Human presence is optional. If it improves the scene, show only natural, unposed activity.",
+      "Keep the scene unoccupied unless a person is clearly necessary to demonstrate the product's real use. If a person is necessary, show a complete, natural, unposed action rather than a cropped arm or hand entering the frame.",
   },
   {
     perspective:
       "An intimate close-up or detail-led view that highlights material, texture, and the product in use.",
     humanPresence:
-      "Human presence is optional. If it improves the scene, show only natural, unposed activity.",
+      "Do not show people or human body parts. Let the product, material, and surrounding environment tell the story.",
   },
 ] as const
 

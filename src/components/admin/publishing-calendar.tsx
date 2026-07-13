@@ -67,6 +67,18 @@ function monthOffset(month: Date, offset: number) {
   return new Date(month.getFullYear(), month.getMonth() + offset, 1)
 }
 
+function publicationDate(campaign: Campaign) {
+  if (campaign.publicationStatus === "draft") return null
+  return campaign.publicationStatus === "scheduled" ? campaign.scheduledAt : campaign.publishedAt
+}
+
+function campaignIsLive(campaign: Campaign) {
+  const scheduledAt = publicationDate(campaign)
+  return campaign.publicationStatus === "published" || (
+    campaign.publicationStatus === "scheduled" && scheduledAt !== null && new Date(scheduledAt) <= new Date()
+  )
+}
+
 export function PublishingCalendar({ campaigns, pins }: { campaigns: Campaign[]; pins: CalendarPin[] }) {
   const [displayedMonth, setDisplayedMonth] = useState(() => {
     const now = new Date()
@@ -77,7 +89,9 @@ export function PublishingCalendar({ campaigns, pins }: { campaigns: Campaign[];
     const groupedCampaigns = new Map<string, Campaign[]>()
 
     campaigns.forEach((campaign) => {
-      const key = dateKey(new Date(campaign.createdAt))
+      const date = publicationDate(campaign)
+      if (!date) return
+      const key = dateKey(new Date(date))
       groupedCampaigns.set(key, [...(groupedCampaigns.get(key) || []), campaign])
     })
 
@@ -123,7 +137,7 @@ export function PublishingCalendar({ campaigns, pins }: { campaigns: Campaign[];
               const key = dateKey(day)
               const entries = campaignsByDate.get(key) || []
               const isCurrentMonth = day.getMonth() === displayedMonth.getMonth()
-              const isLive = entries.length > 0
+              const hasPublications = entries.length > 0
               const isToday = key === todayKey
 
               return (
@@ -131,17 +145,18 @@ export function PublishingCalendar({ campaigns, pins }: { campaigns: Campaign[];
                   className={cn(
                     "flex min-h-32 flex-col gap-2 rounded-lg border p-2",
                     !isCurrentMonth && "bg-muted/50 text-muted-foreground",
-                    isLive && "border-primary/40 bg-primary/10"
+                    hasPublications && "border-primary/40 bg-primary/10"
                   )}
                   key={key}
                   role="gridcell"
-                  aria-label={`${weekdayFormatter.format(day)}, ${day.getDate()}. ${monthFormatter.format(day)}${isLive ? `, ${entries.length} veröffentlichte Kampagne${entries.length === 1 ? "" : "n"}` : ""}`}
+                  aria-label={`${weekdayFormatter.format(day)}, ${day.getDate()}. ${monthFormatter.format(day)}${hasPublications ? `, ${entries.length} Veröffentlichung${entries.length === 1 ? "" : "en"}` : ""}`}
                 >
                   <span className={cn("text-sm font-medium", isToday && "flex size-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground")}>{day.getDate()}</span>
                   {entries.map((campaign) => {
                     const preview = previewByCampaign.get(campaign.id)
                     const title = preview?.title || campaign.headline
                     const description = preview?.description || campaign.intro
+                    const isLive = campaignIsLive(campaign)
 
                     return (
                         <HoverCard key={campaign.id}>
@@ -158,7 +173,7 @@ export function PublishingCalendar({ campaigns, pins }: { campaigns: Campaign[];
                             </div>
                           ) : null}
                           <div className="flex flex-col gap-2 bg-foreground p-4 text-background">
-                            <p className="text-xs font-medium text-background/70">Live am {dateKeyFormatter.format(day)}</p>
+                            <p className="text-xs font-medium text-background/70">{isLive ? "Live" : "Geplant"} am {dateKeyFormatter.format(day)}</p>
                             <p className="font-medium leading-snug">{title}</p>
                             <p className="line-clamp-3 text-xs leading-relaxed text-background/75">{description}</p>
                             <span className="text-xs font-medium underline underline-offset-4">Kampagne öffnen</span>

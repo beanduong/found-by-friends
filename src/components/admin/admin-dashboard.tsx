@@ -24,7 +24,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Separator } from "@/components/ui/separator"
-import type { Campaign } from "@/lib/campaign-store"
+import { getCampaignPublicationDate, isCampaignLive, type Campaign } from "@/lib/campaign-store"
 import { cn } from "@/lib/utils"
 
 const dateFormatter = new Intl.DateTimeFormat("de-DE", {
@@ -39,7 +39,10 @@ const monthFormatter = new Intl.DateTimeFormat("de-DE", {
 })
 
 export function AdminDashboard({ adminName, campaigns }: { adminName: string; campaigns: Campaign[] }) {
-  const calendarItems = campaigns.slice(0, 4)
+  const calendarItems = campaigns
+    .filter((campaign) => campaign.publicationStatus !== "draft" && getCampaignPublicationDate(campaign))
+    .sort((left, right) => new Date(getCampaignPublicationDate(left)!).getTime() - new Date(getCampaignPublicationDate(right)!).getTime())
+    .slice(0, 4)
   const currentMonth = monthFormatter.format(new Date())
 
   return (
@@ -79,10 +82,10 @@ export function AdminDashboard({ adminName, campaigns }: { adminName: string; ca
                     {index > 0 ? <Separator /> : null}
                     <Link className="group flex items-center gap-4 py-4" href={`/admin/campaigns/${campaign.id}`}>
                       <div className="flex min-w-14 flex-col">
-                        <time className="text-sm font-medium capitalize" dateTime={campaign.createdAt}>
-                          {dateFormatter.format(new Date(campaign.createdAt))}
+                        <time className="text-sm font-medium capitalize" dateTime={getCampaignPublicationDate(campaign)!}>
+                          {dateFormatter.format(new Date(getCampaignPublicationDate(campaign)!))}
                         </time>
-                        <span className="text-xs text-muted-foreground">Veröffentlicht</span>
+                        <span className="text-xs text-muted-foreground">{isCampaignLive(campaign) ? "Veröffentlicht" : "Geplant"}</span>
                       </div>
                       <span className="min-w-0 flex-1 truncate font-medium">{campaign.name}</span>
                       <ArrowRightIcon aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" />

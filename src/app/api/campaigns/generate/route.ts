@@ -23,7 +23,7 @@ type PinCopy = { title: string; description: string }
 type GeneratedArticle = {
   headline: string
   intro: string
-  campaignPin: PinCopy
+  campaignPins: [PinCopy, PinCopy]
   products: Array<{ name: string; headline: string; description: string; pins: [PinCopy, PinCopy] }>
 }
 type ProductAssets = { input: ProductInput; files: File[]; openaiFileIds: string[]; productId: string; referenceImagePaths: string[] }
@@ -57,7 +57,7 @@ function isPinCopy(value: unknown): value is PinCopy {
 function parseGeneratedArticle(value: string, productCount: number): GeneratedArticle {
   const parsed = JSON.parse(value.replace(/^```json\s*|\s*```$/g, "")) as Partial<GeneratedArticle>
   const productsValid = Array.isArray(parsed.products) && parsed.products.length === productCount && parsed.products.every((product) => product && typeof product.name === "string" && product.name.trim() && typeof product.headline === "string" && product.headline.trim() && typeof product.description === "string" && product.description.trim() && Array.isArray(product.pins) && product.pins.length === 2 && product.pins.every(isPinCopy))
-  if (typeof parsed.headline !== "string" || !parsed.headline.trim() || typeof parsed.intro !== "string" || !parsed.intro.trim() || !isPinCopy(parsed.campaignPin) || !productsValid) throw new Error("OpenAI hat kein vollständiges Content-Paket zurückgegeben.")
+  if (typeof parsed.headline !== "string" || !parsed.headline.trim() || typeof parsed.intro !== "string" || !parsed.intro.trim() || !Array.isArray(parsed.campaignPins) || parsed.campaignPins.length !== 2 || !parsed.campaignPins.every(isPinCopy) || !productsValid) throw new Error("OpenAI hat kein vollständiges Content-Paket zurückgegeben.")
   return parsed as GeneratedArticle
 }
 
@@ -98,10 +98,6 @@ async function runWithConcurrency<T, R>(items: T[], limit: number, worker: (item
   return results
 }
 
-function selectCampaignProducts<T>(products: T[]) {
-  return [...products].sort(() => Math.random() - 0.5).slice(0, Math.min(2, products.length))
-}
-
 export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) return Response.json({ error: "OPENAI_API_KEY ist nicht konfiguriert." }, { status: 503 })
   let campaignId: string | undefined
@@ -133,7 +129,7 @@ export async function POST(request: Request) {
       openai.responses.create({
         model: OPENAI_TEXT_MODEL,
         reasoning: OPENAI_TEXT_REASONING,
-        instructions: `Create a complete content package in ${contentLanguage} and respond exclusively with valid JSON containing headline, intro, campaignPin, and products. Write every generated text field in ${contentLanguage}, even when the supplied topic or product information uses another language. headline and intro belong to the blog article: headline is an editorial article headline; intro is a substantial, personal-sounding introduction of 650–700 characters including spaces, never more than 700 characters, arranged in 2–3 short paragraphs separated by double line breaks. Do not invent personal use, tests, or personal facts. campaignPin is the distinctly shorter social version of the same topic: title is concise and no more than 70 characters; description consists of 2–3 short sentences and no more than 350 characters. campaignPin must not simply repeat the blog text. products contains, for every input product in exactly the same order, name, headline, description, and pins. pins contains exactly two objects with title and description. Shorten every Amazon-style product name to a natural, human-readable name containing the product type and at most one important distinguishing feature. Remove dimensions, load capacities, keyword lists, shop language, and repetition unless a feature is essential for distinction. Write all product descriptions consistently: warm, editorial, concrete, 2–3 sentences, the same level of detail, and no invented facts. Pin copy must be specific, inspiring, and non-promotional. Do not mention Amazon, prices, discounts, URLs, hashtags, or invented properties. No Markdown.`,
+        instructions: `Create a complete content package in ${contentLanguage} and respond exclusively with valid JSON containing headline, intro, campaignPins, and products. campaignPins contains exactly two distinct article-level social pins; each has title and description. Write every generated text field in ${contentLanguage}, even when the supplied topic or product information uses another language. headline and intro belong to the blog article: headline is an editorial article headline; intro is a substantial, personal-sounding introduction of 650–700 characters including spaces, never more than 700 characters, arranged in 2–3 short paragraphs separated by double line breaks. Do not invent personal use, tests, or personal facts. Every pin title is concise and no more than 70 characters; every pin description consists of 2–3 short sentences and no more than 350 characters. Products contains, for every input product in exactly the same order, name, headline, description, and pins. pins contains exactly two objects with title and description. Shorten every Amazon-style product name to a natural, human-readable name containing the product type and at most one important distinguishing feature. Pin copy must be specific, inspiring, and non-promotional. Do not mention Amazon, prices, discounts, URLs, hashtags, or invented properties. No Markdown.`,
         input: JSON.stringify({ language: contentLanguage, topic, additionalInformation: additionalInformation || null, products: products.map(({ name, description }) => ({ name, description })) }),
       }, { timeout: 2 * 60 * 1000 }),
       Promise.all(products.map(async (product) => {
@@ -172,8 +168,9 @@ export async function POST(request: Request) {
       imageTasks.push({ key: `pin:${asset.productId}:0`, fileIds: asset.openaiFileIds, instruction: `Create a new image using the attached product references. ${context} Create a distinct Pinterest image with a high-angle or overhead composition. Preserve the product accurately and make the scene useful and discovery-led.` })
       imageTasks.push({ key: `pin:${asset.productId}:1`, fileIds: asset.openaiFileIds, instruction: `Create a new image using the attached product references. ${context} Create a distinct Pinterest image with an intimate side view or detail-led activity crop. Preserve the product accurately and make it clearly different from the other image.` })
     })
-    const campaignSelection = selectCampaignProducts(assets)
-    imageTasks.push({ key: "campaign", fileIds: campaignSelection.flatMap((asset) => asset.openaiFileIds), instruction: `Create the main Pinterest image for the campaign titled “${article.headline}”. Build one coherent editorial lifestyle scene using the attached references from ${campaignSelection.length === 2 ? "two selected products" : "the selected product"}. Keep both products recognizable at natural scale, with neither presented as an isolated hero object. The image should communicate the campaign theme rather than a single product.` })
+
+    const campaignSelection = [...assets].sort(() => Math.random() - 0.5).slice(0, Math.min(2, assets.length))
+    ;[0, 1].forEach((index) => imageTasks.push({ key: `campaign:${index}`, fileIds: campaignSelection.flatMap((asset) => asset.openaiFileIds), instruction: `Create article Pinterest image ${index + 1} of 2 for the campaign titled “${article.headline}”. Build one coherent editorial lifestyle scene using the attached references from ${campaignSelection.length === 2 ? "two selected products" : "the selected product"}. Keep products recognizable at natural scale. Leave calm negative space in the upper third for a text overlay; do not render any text in the image. Make this composition clearly distinct from the other article pin.` }))
 
     const generated = new Map((await runWithConcurrency(imageTasks, IMAGE_CONCURRENCY, (task) => generateImage(openai, task, quality as ImageQuality))).map((item) => [item.key, item.image]))
     const storedProducts = await Promise.all(assets.map(async (asset, index) => {
@@ -188,8 +185,8 @@ export async function POST(request: Request) {
     }))
     await createCampaignProducts(storedProducts)
 
-    const pinInputs: PendingPin[] = [{ image: generated.get("campaign"), title: article.campaignPin.title, description: article.campaignPin.description }]
-    assets.forEach((asset, index) => article.products[index].pins.forEach((pin, pinIndex) => pinInputs.push({ image: generated.get(`pin:${asset.productId}:${pinIndex}`), title: pin.title, description: pin.description, productId: asset.productId, productType: article.products[index].name })))
+    const pinInputs: Array<PendingPin & { label?: string; template?: string }> = article.campaignPins.map((pin, index) => ({ image: generated.get(`campaign:${index}`), title: pin.title, description: pin.description, label: "Artikel-Pin", template: "headline-overlay" }))
+    assets.forEach((asset, index) => article.products[index].pins.forEach((pin, pinIndex) => pinInputs.push({ image: generated.get(`pin:${asset.productId}:${pinIndex}`), title: pin.title, description: pin.description, productId: asset.productId, productType: article.products[index].name, label: "Produkt-Pin" })))
     if (pinInputs.some((pin) => !pin.image)) throw new Error("Mindestens ein Pin-Bild fehlt.")
     await createCampaignPins(pinInputs.map((pin) => ({ ...pin, image: pin.image! })), campaign.id, campaign.slug)
     return Response.json({ campaignId: campaign.id }, { status: 201 })
