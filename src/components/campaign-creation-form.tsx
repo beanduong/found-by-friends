@@ -151,7 +151,7 @@ export function CampaignCreationForm() {
         </div>
 
         {error && <Alert className="mt-6" variant="destructive"><AlertTitle>Erstellung fehlgeschlagen</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-        <div className="mt-8 flex flex-wrap justify-end gap-3 border-t pt-6"><Button nativeButton={false} render={<Link href="/admin/campaigns" />} variant="outline">Abbrechen</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}{isSubmitting ? "Content-Paket wird erstellt" : "Kampagne erstellen"}</Button></div>
+        <div className="mt-8 flex flex-wrap justify-end gap-3 border-t pt-6"><Button nativeButton={false} render={<Link href="/admin/campaigns" />} variant="outline">Abbrechen</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}{isSubmitting ? "Draft wird erstellt" : "Draft erstellen"}</Button></div>
       </form>
     </div>
   )

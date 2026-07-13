@@ -1,9 +1,9 @@
-import { createCampaign, deleteCampaign, getCampaign, listCampaigns } from "@/lib/campaign-store"
+import { createCampaign, deleteCampaign, getCampaign, listPublishedCampaigns } from "@/lib/campaign-store"
 
 export const runtime = "nodejs"
 
 export async function GET() {
-  return Response.json({ campaigns: await listCampaigns() })
+  return Response.json({ campaigns: await listPublishedCampaigns() })
 }
 
 export async function POST(request: Request) {

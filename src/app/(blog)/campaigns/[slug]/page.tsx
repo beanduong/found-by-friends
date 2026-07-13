@@ -1,3 +1,4 @@
+import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 
 import { AffiliateDisclosure } from "@/components/blog/affiliate-disclosure"
@@ -7,7 +8,8 @@ import { ArticleTeaser } from "@/components/blog/article-teaser"
 import { BlogShell } from "@/components/blog/blog-shell"
 import { NewsletterSignup } from "@/components/blog/newsletter-signup"
 import { ProductStoryCard } from "@/components/blog/product-story-card"
-import { getCampaign, listCampaigns } from "@/lib/campaign-store"
+import { ADMIN_SESSION_COOKIE, hasValidAdminSession } from "@/lib/admin-auth"
+import { getCampaign, getCampaignPublicationDate, getPublishedCampaign, listPublishedCampaigns } from "@/lib/campaign-store"
 import { listProducts } from "@/lib/product-store"
 
 export const dynamic = "force-dynamic"
@@ -27,14 +29,18 @@ function getArticleCategory(source: string) {
   )
 }
 
-export default async function CampaignArticlePage({ params }: PageProps<"/campaigns/[slug]">) {
-  const { slug } = await params
-  const campaign = await getCampaign(slug)
+export default async function CampaignArticlePage({ params, searchParams }: PageProps<"/campaigns/[slug]">) {
+  const [{ slug }, query] = await Promise.all([params, searchParams])
+  let campaign = await getPublishedCampaign(slug)
+  if (!campaign && query.preview === "1") {
+    const session = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value
+    if (hasValidAdminSession(session)) campaign = await getCampaign(slug)
+  }
   if (!campaign) notFound()
 
   const products = await listProducts(campaign.id)
   const firstProduct = products[0]
-  const relatedCampaigns = (await listCampaigns())
+  const relatedCampaigns = (await listPublishedCampaigns())
     .filter((relatedCampaign) => relatedCampaign.id !== campaign.id)
     .slice(0, 3)
   const relatedArticles = await Promise.all(
@@ -49,16 +55,17 @@ export default async function CampaignArticlePage({ params }: PageProps<"/campai
   const category = getArticleCategory(
     [campaign.name, campaign.headline, ...products.flatMap((product) => [product.name, product.productType])].join(" ")
   )
+  const publishedAt = getCampaignPublicationDate(campaign) || campaign.createdAt
   const publishingDate = new Intl.DateTimeFormat("de-DE", {
     day: "2-digit",
     month: "long",
     year: "numeric",
-  }).format(new Date(campaign.createdAt))
+  }).format(new Date(publishedAt))
 
   return (
     <BlogShell>
       <article className="text-black">
-        <ArticleHeader category={category} headline={campaign.headline} imageAlt={`Lifestyle-Aufnahme von ${firstProduct?.name || campaign.name}`} imageUrl={firstProduct?.imageUrl} publishedAt={campaign.createdAt} publishingDate={publishingDate} />
+        <ArticleHeader category={category} headline={campaign.headline} imageAlt={`Lifestyle-Aufnahme von ${firstProduct?.name || campaign.name}`} imageUrl={firstProduct?.imageUrl} publishedAt={publishedAt} publishingDate={publishingDate} />
 
         <ArticleProse><h2 className="sr-only">Einleitung</h2><p>{campaign.intro}</p></ArticleProse>
 

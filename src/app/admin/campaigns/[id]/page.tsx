@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowUpRightIcon } from "lucide-react"
+import { ArrowRightIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -24,24 +24,29 @@ export default async function CampaignAdminPage({ params }: PageProps<"/admin/ca
   const articlePins = pins.filter((pin) => !pin.productId)
   const productPins = pins.filter((pin) => pin.productId)
   const productNames = new Map(products.map((product) => [product.id, product.name]))
-
   return (
     <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
       <div className="flex items-end justify-between gap-6 border-b pb-8">
         <div><h1 className="text-3xl font-semibold tracking-tight">{campaign.name}</h1></div>
-        <div className="flex gap-2"><Link aria-label="Blog ansehen" className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))} href={`/campaigns/${campaign.slug}`} title="Blog ansehen"><ArrowUpRightIcon /></Link><DeleteCampaignButton campaignId={campaign.id} campaignName={campaign.name} /></div>
+        <div className="flex items-center gap-2">
+          <DeleteCampaignButton campaignId={campaign.id} campaignName={campaign.name} />
+          <Link className={cn(buttonVariants({ size: "sm" }))} href={`/admin/campaigns/${campaign.id}/schedule`}>
+            Weiter zur Planung
+            <ArrowRightIcon data-icon="inline-end" />
+          </Link>
+        </div>
       </div>
 
       <section className="py-8">
         <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-semibold">Blogartikel</h2>
+          <h2 className="text-lg font-semibold">Draft prüfen</h2>
           <Badge variant="secondary">{products.length} {products.length === 1 ? "Produkt" : "Produkte"}</Badge>
         </div>
         <Card className={cn("grid gap-0 p-4", products[0]?.imageUrl && "md:grid-cols-[220px_minmax(0,1fr)]")}>
           {products[0]?.imageUrl ? <div aria-label={`Titelbild für ${campaign.headline}`} className="aspect-4/5 w-full self-start rounded-lg bg-cover bg-center" role="img" style={{ backgroundImage: `url(${JSON.stringify(products[0].imageUrl)})` }} /> : null}
           <div className="flex flex-col py-6">
             <CardHeader>
-              <CardDescription>Artikelentwurf</CardDescription>
+              <CardDescription>Artikelvorschau</CardDescription>
               <CardTitle className="text-xl leading-snug">{campaign.headline}</CardTitle>
             </CardHeader>
             <CardContent className="flex-1">

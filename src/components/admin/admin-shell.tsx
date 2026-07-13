@@ -6,10 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 export function AdminShell({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider defaultOpen={false}>
         <AdminSidebar />
         <SidebarInset className="min-w-0">
-          <AdminHeader showSidebarTrigger />
+          <AdminHeader />
           {children}
         </SidebarInset>
       </SidebarProvider>

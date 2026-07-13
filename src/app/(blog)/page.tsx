@@ -1,6 +1,6 @@
 import { ArticleTeaser } from "@/components/blog/article-teaser"
 import { BlogShell } from "@/components/blog/blog-shell"
-import { listCampaigns } from "@/lib/campaign-store"
+import { listPublishedCampaigns } from "@/lib/campaign-store"
 import { listProducts } from "@/lib/product-store"
 
 export const dynamic = "force-dynamic"
@@ -25,7 +25,7 @@ const articleLayouts = [
 ] as const
 
 export default async function BlogHome() {
-  const campaigns = await listCampaigns()
+  const campaigns = await listPublishedCampaigns()
   const articles = await Promise.all(
     campaigns.map(async (campaign) => {
       const products = await listProducts(campaign.id)

@@ -1,10 +1,17 @@
 import Link from "next/link"
 import { ArrowUpRightIcon, PlusIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import type { Campaign } from "@/lib/campaign-store"
+import { isCampaignLive, type Campaign } from "@/lib/campaign-store"
 import { cn } from "@/lib/utils"
+
+function statusLabel(campaign: Campaign) {
+  if (isCampaignLive(campaign)) return "Veröffentlicht"
+  if (campaign.publicationStatus === "scheduled") return "Geplant"
+  return "Entwurf"
+}
 
 export function CampaignAdmin({ campaigns }: { campaigns: Campaign[] }) {
   return (
@@ -20,11 +27,14 @@ export function CampaignAdmin({ campaigns }: { campaigns: Campaign[] }) {
             {campaigns.map((campaign) => (
               <Card key={campaign.id} className="h-full">
                 <CardHeader>
-                  <CardTitle>{campaign.name}</CardTitle>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle>{campaign.name}</CardTitle>
+                    <Badge variant="secondary">{statusLabel(campaign)}</Badge>
+                  </div>
                   <CardDescription>{campaign.productCount} {campaign.productCount === 1 ? "Produkt" : "Produkte"}</CardDescription>
                 </CardHeader>
                 <CardFooter className="mt-auto justify-end gap-2 border-t">
-                  <Link aria-label="Blog ansehen" className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))} href={`/campaigns/${campaign.slug}`} title="Blog ansehen"><ArrowUpRightIcon /></Link>
+                  {isCampaignLive(campaign) ? <Link aria-label="Blog ansehen" className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))} href={`/campaigns/${campaign.slug}`} title="Blog ansehen"><ArrowUpRightIcon /></Link> : null}
                   <Link className={cn(buttonVariants({ size: "sm" }))} href={`/admin/campaigns/${campaign.id}`}>Öffnen</Link>
                 </CardFooter>
               </Card>
